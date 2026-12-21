@@ -190,8 +190,26 @@
     const campCounts=a.by_campaign_counts||{};
     $('#page-content').innerHTML=header('OVERVIEW / DASHBOARD','ภาพรวมระบบ','สรุปข้อมูลการดำเนินงานจากข้อมูลจริงในระบบ',roleAllows('donations',true)?btn('＋ เพิ่มรายการบริจาค','new-donation','primary'):'')+
       `<div class="stat-grid">${stats.map(([name,val,mod,sub])=>`<div class="stat-card"><div class="stat-top">${esc(name)}<span class="stat-icon">${icons[mod]}</span></div><div class="stat-num">${esc(val)}</div><div class="stat-sub">${esc(sub)}</div></div>`).join('')}</div>
-      <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h3>แนวโน้มยอดบริจาค</h3><small>ยอดเงินรวม <strong>${money(trend.totalSatang)}</strong> · จำนวน <strong>${num(trend.totalCount)}</strong> รายการ</small></div><div class="chart-toggle-pill"><button type="button" class="chart-mode-btn ${currentChartMode==='amount'?'active':''}" data-chart-mode="amount" title="ดูกราฟเปรียบเทียบตามยอดเงิน (บาท)">฿ ยอดเงิน</button><button type="button" class="chart-mode-btn ${currentChartMode==='count'?'active':''}" data-chart-mode="count" title="ดูกราฟเปรียบเทียบตามจำนวนรายการบริจาค"># จำนวนรายการ</button></div></div><div class="bars" id="trend-bars">${trend.html}</div><div class="chart-spacer"></div></section><section class="panel"><div class="panel-head"><div><h3>ยอดบริจาคตามโครงการ</h3><small>เรียงตามยอดรวม</small></div></div><div class="stat-list">${campaigns.length?campaigns.map(([id,amount])=>{const cCnt=campCounts[id]||0; const cPct=a.confirmed_satang>0?Math.round((amount/a.confirmed_satang)*100):0; return `<div><div class="stat-list-row"><span>${esc(campaignNames[id]||id)}</span><strong>${money(amount)} <small class="campaign-count-badge">(${num(cCnt)} รายการ · ${cPct}%)</small></strong></div><div class="progress-line"><div class="w-pct-${Math.min(100,Math.max(0,Math.round(amount/max*100)))}"></div></div></div>`;}).join(''):'<div class="empty">ยังไม่มีข้อมูล</div>'}</div></section></div>
-      <div class="dashboard-grid"><section class="panel"><div class="panel-head"><h3>ภาพรวมการดำเนินงาน</h3></div><div class="stat-list">${[['รายการบริจาคทั้งหมด',num(c.donations)],['งานติดตาม',num(c.tasks)],['รายการฮาดียะห์',num(c.hadeeya)],['ล็อตสินค้า',num(c.stock_lots)],['ความคิดเห็น / ข้อเสนอแนะ',num(c.feedback)]].map(([k,v])=>`<div class="stat-list-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div></section><section class="panel"><div class="panel-head"><h3>ประกาศล่าสุด</h3></div>${(a.announcements||[]).length?(a.announcements||[]).map(p=>`<div class="item-row"><span class="mini-dot"></span><div><div class="item-title">${esc(p.title)}</div><div class="item-small">${esc(dateDisplay(p.created_at))}</div></div></div>`).join(''):'<div class="empty">ยังไม่มีประกาศ</div>'}</section></div>`;
+      <section class="panel reports-trend-panel analytics-panel-mb">
+        <div class="panel-head">
+          <div><h3>แนวโน้มยอดบริจาค</h3><small>ยอดเงินรวม <strong>${money(trend.totalSatang)}</strong> · จำนวน <strong>${num(trend.totalCount)}</strong> รายการ</small></div>
+          <div class="chart-toggle-pill">
+            <button type="button" class="chart-mode-btn ${currentChartMode==='amount'?'active':''}" data-chart-mode="amount" title="ดูกราฟเปรียบเทียบตามยอดเงิน (บาท)">฿ ยอดเงิน</button>
+            <button type="button" class="chart-mode-btn ${currentChartMode==='count'?'active':''}" data-chart-mode="count" title="ดูกราฟเปรียบเทียบตามจำนวนรายการบริจาค"># จำนวนรายการ</button>
+          </div>
+        </div>
+        <div class="bars" id="trend-bars">${trend.html}</div>
+      </section>
+      <section class="panel reports-camp-panel analytics-panel-mb">
+        <div class="panel-head">
+          <div><h3>ยอดบริจาคตามโครงการ</h3><small>เรียงตามยอดรวมสูงสุด</small></div>
+        </div>
+        ${campaigns.length?`<div class="reports-camp-grid">${campaigns.map(([id,amount],idx)=>{const cCnt=campCounts[id]||0; const cAvg=cCnt>0?Math.round(amount/cCnt):0; const cPct=a.confirmed_satang>0?Math.round((amount/a.confirmed_satang)*100):0; const pctBar=Math.min(100,Math.max(0,Math.round(amount/max*100))); const rankCls=idx===0?'top-1':idx===1?'top-2':idx===2?'top-3':''; return `<div class="rank-card"><div class="rank-row-top"><div class="rank-left"><span class="rank-num ${rankCls}">${idx+1}</span><div class="rank-title-wrap"><div class="rank-title">${esc(campaignNames[id]||id)}</div><div class="rank-meta"><span>${num(cCnt)} รายการยืนยัน</span><span>·</span><span>เฉลี่ย ${money(cAvg)}/รายการ</span></div></div></div><div class="rank-right"><strong class="rank-amount">${money(amount)}</strong><span class="rank-share">${cPct}% ของยอดรวม</span></div></div><div class="progress-line compact"><div class="w-pct-${pctBar}"></div></div></div>`;}).join('')}</div>`:'<div class="empty">ยังไม่มีข้อมูล</div>'}
+      </section>
+      <div class="analytics-grid-2">
+        <section class="panel"><div class="panel-head"><h3>ภาพรวมการดำเนินงาน</h3></div><div class="stat-list">${[['รายการบริจาคทั้งหมด',num(c.donations)],['งานติดตาม',num(c.tasks)],['รายการฮาดียะห์',num(c.hadeeya)],['ล็อตสินค้า',num(c.stock_lots)],['ความคิดเห็น / ข้อเสนอแนะ',num(c.feedback)]].map(([k,v])=>`<div class="stat-list-row"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</div></section>
+        <section class="panel"><div class="panel-head"><h3>ประกาศล่าสุด</h3></div>${(a.announcements||[]).length?(a.announcements||[]).map(p=>`<div class="item-row"><span class="mini-dot"></span><div><div class="item-title">${esc(p.title)}</div><div class="item-small">${esc(dateDisplay(p.created_at))}</div></div></div>`).join(''):'<div class="empty">ยังไม่มีประกาศ</div>'}</section>
+      </div>`;
     document.querySelectorAll('[data-chart-mode]').forEach(btn => {
       btn.onclick = () => {
         currentChartMode = btn.dataset.chartMode;
@@ -1311,6 +1329,11 @@
           badges.push(`<span class="cc-tag red">📦 พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</span>`);
           if(row.shipment_tracking_no)badges.push(`<span class="cc-tag muted">เลขเดิม: ${esc(row.shipment_tracking_no)}</span>`);
         }
+        if(row.is_out_of_stock){
+          const oosList=Array.isArray(row.out_of_stock_items)?row.out_of_stock_items:[];
+          const oosTxt=oosList.map(x=>`${x.name} (เหลือ ${num(x.stock)}/${num(x.need)})`).join(', ');
+          badges.push(`<span class="cc-tag red">📦 ของหมดสต็อก (โทรถามเปลี่ยนฮาดียะห์ใหม่)${oosTxt?`: ${esc(oosTxt)}`:''}</span>`);
+        }
         if(row.missing_address)badges.push(`<span class="cc-tag warn">📍 ขาดที่อยู่จัดส่ง</span>`);
         else if(isDoneRow && row.contact_province)badges.push(`<span class="cc-tag ok">📍 จ.${esc(row.contact_province)}</span>`);
 
@@ -1580,6 +1603,7 @@
     const qc=r.queue_counts||{};
     const taskTabs=[
       ['open_all','📞 ต้องโทร',qc.open_all??0,''],
+      ['out_of_stock','📦 ของหมดสต็อก',qc.out_of_stock??0,(qc.out_of_stock>0?'danger':'')],
       ['returned','📦 พัสดุตีกลับ',qc.returned??0,(qc.returned>0?'danger':'')],
       ['retry','🔄 โทรซ้ำ / นัดโทรกลับ',qc.retry??0,''],
       ['wrong_number','⚠️ เบอร์ผิด',qc.wrong_number??0,(qc.wrong_number>0?'danger':'')],
@@ -1824,6 +1848,18 @@
         ? `<div class="cc-return-alert"><strong>📦 พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</strong>${existingShip?.tracking_no?` · เลขพัสดุเดิม <strong>${esc(existingShip.tracking_no)}</strong>`:''}<br>กรุณาตรวจสอบและแก้ไขที่อยู่จัดส่งด้านล่าง เมื่อกดบันทึก ระบบจะปรับใบจัดส่งเดิมกลับเป็น <em>เตรียมจัดส่ง</em> เพื่อส่งใหม่อัตโนมัติ</div>`
         : '';
 
+      const hadStockMap={};
+      (ctx.hadeeya_items||[]).forEach(h=>{hadStockMap[String(h.id)]=h;});
+      const modalOosItems=(!existingShip||['cancelled','returned'].includes(existingShip.status))
+        ? initCcHadItems.filter(it=>{
+            const meta=hadStockMap[String(it.hadeeya_id)];
+            return meta && Number(meta.stock_qty||0) < Number(it.qty||1);
+          }).map(it=>({name:hadStockMap[String(it.hadeeya_id)].name,need:Number(it.qty||1),stock:Number(hadStockMap[String(it.hadeeya_id)].stock_qty||0)}))
+        : [];
+      const oosAlertHtml=modalOosItems.length
+        ? `<div class="cc-return-alert"><strong>📦 ฮาดียะห์ที่ขอรับหมดสต็อก (ต้องโทรถามเปลี่ยนรายการใหม่)</strong><br>${modalOosItems.map(x=>`• <strong>${esc(x.name)}</strong> (คงเหลือ ${num(x.stock)} ชิ้น / ต้องการ ${num(x.need)} ชิ้น)`).join('<br>')}<br>กรุณาลบรายการเดิมออกและเลือกของฮาดียะห์ใหม่ที่มีสต็อกพร้อมส่งด้านล่าง แล้วกดบันทึก</div>`
+        : '';
+
       const isWrongNumCase=(task.status==='unreachable');
       const avatarChar=esc((cName||'ผ').trim().slice(0,1));
 
@@ -1844,7 +1880,7 @@
             ${contact?`<button type="button" class="btn small cc-edit-toggle" id="btn-cc-edit-recipient" title="แก้ไขชื่อ เบอร์โทร หรือจังหวัดผู้รับ">✎ แก้ชื่อ/เบอร์</button>`:''}
           </div>
         </div>
-        ${returnAlertHtml}
+        ${returnAlertHtml}${oosAlertHtml}
 
         ${contact?`<div id="cc-recipient-extra" class="cc-recipient-drawer ${isWrongNumCase?'':'hidden'}">
           <div class="cc-recipient-drawer-head">
