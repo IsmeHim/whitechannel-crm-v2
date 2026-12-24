@@ -290,9 +290,23 @@ final class Api {
                 $cPhone!==''?"โทร: {$cPhone}":'',
                 $hasAddr?"ที่อยู่: {$cAddr}".(!empty($donCon['province'])?" จ.{$donCon['province']}":''):'⚠️ ยังไม่มีที่อยู่จัดส่งในระบบ',
             ]);
-            $needCallCenter=(!$hasAddr && !$this->isDonationNoShipping($hStatus)) || $this->isDonationPendingFollowUp($hStatus,$hId,false);
+            $isNoHadeeya=in_array($hStatus,['no_hadeeya','none'],true) || Schema::isNoHadeeyaName($hName);
+            $oosItems=[];
+            if(!$isNoHadeeya && ($hItemsList || $hId!=='')){
+                $stockMap=$this->buildStockByHadeeya();
+                $hadNameMap=[];
+                foreach($this->store->summaries('hadeeya') as $hm)$hadNameMap[$hm['id']]=$hm;
+                $oosItems=$this->getOutOfStockItems($record,$stockMap,$hadNameMap);
+            }
+            $isOutOfStock=!empty($oosItems);
+            $needCallCenter=!$isNoHadeeya && ((!$hasAddr && !$this->isDonationNoShipping($hStatus)) || $this->isDonationPendingFollowUp($hStatus,$hId,false) || $isOutOfStock);
             if($needCallCenter){
-                if($hStatus!=='no_hadeeya' && $hStatus!=='self_pickup' && $hName!=='' && !$hasAddr){
+                if($isOutOfStock){
+                    $oosNames=implode(', ',array_map(fn($x)=>$x['name']." (เหลือ {$x['stock']}/ต้องการ {$x['need']})",$oosItems));
+                    $tTitle="📦 ฮาดียะห์หมดสต็อก: โทรถามเปลี่ยนรายการใหม่ ({$oosNames}) - {$cName}";
+                    $tPriority='high';
+                    $noteParts[]="⚠️ ของหมดสต็อก: {$oosNames}";
+                } elseif($hStatus!=='no_hadeeya' && $hStatus!=='self_pickup' && $hName!=='' && !$hasAddr){
                     $tTitle="📞 โทรขอที่อยู่จัดส่งฮาดียะห์: {$hName} ({$cName})";
                     $tPriority='high';
                 } elseif($this->isDonationPendingFollowUp($hStatus,$hId,false)){
@@ -2446,6 +2460,49 @@ final class Api {
     private function isDonationNoShipping(string $hStatus): bool {
         return in_array($hStatus,['no_hadeeya','none','self_pickup','wrong_number'],true);
     }
+    private function buildStockByHadeeya(): array {
+        $stockByHadeeya=[];
+        foreach($this->store->summaries('stock_lots') as $lot){
+            $hid=(string)($lot['hadeeya_id']??'');
+            if($hid==='')continue;
+            $stockByHadeeya[$hid]=($stockByHadeeya[$hid]??0)+max(0,(int)($lot['quantity']??0));
+        }
+        return $stockByHadeeya;
+    }
+    private function getOutOfStockItems(array $don,array $stockByHadeeya,array $hadeeyas): array {
+        $hStatus=(string)($don['hadeeya_status']??'');
+        if(in_array($hStatus,['no_hadeeya','none','wrong_number'],true))return [];
+        $req=[];
+        if(!empty($don['hadeeya_items']) && is_array($don['hadeeya_items'])){
+            foreach($don['hadeeya_items'] as $hi){
+                $hid=trim((string)($hi['hadeeya_id']??''));
+                if($hid==='')continue;
+                $req[$hid]=($req[$hid]??0)+max(1,(int)($hi['qty']??1));
+            }
+        } else {
+            $hid=trim((string)($don['hadeeya_id']??''));
+            if($hid!==''){
+                $req[$hid]=max(1,(int)($don['hadeeya_qty']??1));
+            }
+        }
+        if(!$req)return [];
+        $oos=[];
+        foreach($req as $hid=>$need){
+            $hObj=$hadeeyas[$hid]??null;
+            $hName=is_array($hObj)?(string)($hObj['name']??''):(string)($hObj??'');
+            if(Schema::isNoHadeeyaName($hName))continue;
+            $avail=(int)($stockByHadeeya[$hid]??0);
+            if($avail<$need){
+                $oos[]=[
+                    'hadeeya_id'=>$hid,
+                    'name'=>$hName!==''?$hName:$hid,
+                    'need'=>$need,
+                    'stock'=>$avail,
+                ];
+            }
+        }
+        return $oos;
+    }
     private function resolveTaskDonation(array $task,array $donationsById,array $donationsByContact,array $shipments): ?array {
         $explicitDonId=trim((string)($task['donation_id']??''));
         if($explicitDonId!=='' && isset($donationsById[$explicitDonId])){
@@ -2519,6 +2576,7 @@ final class Api {
 
         $hadeeyas=[];
         foreach($this->store->summaries('hadeeya') as $h)$hadeeyas[$h['id']]=$h;
+        $stockByHadeeya=$this->buildStockByHadeeya();
         $campaigns=[];
         foreach($this->store->summaries('campaigns') as $cam)$campaigns[$cam['id']]=$cam['name']??$cam['id'];
 
@@ -2566,6 +2624,7 @@ final class Api {
             'open_all'=>0,
             'need_address'=>0,
             'need_hadeeya'=>0,
+            'out_of_stock'=>0,
             'returned'=>0,
             'retry'=>0,
             'wrong_number'=>0,
@@ -2629,12 +2688,19 @@ final class Api {
             $hasActiveShipment=in_array($shipStatus,['preparing','shipped','delivered'],true);
             $isActive=!in_array($status,['done','unreachable'],true);
             $isReturned=($shipStatus==='returned') || ($shipStatus==='' && str_contains((string)($t['title']??''),'พัสดุตีกลับ'));
+            $isNoHadeeya=in_array($hStatus,['no_hadeeya','none'],true) || Schema::isNoHadeeyaName($hName);
+            $hasLegacyTracking=$don!==null && trim((string)($don['legacy_tracking']??''))!=='';
+            $oosItems=(!$hasActiveShipment && !$isNoHadeeya && !$hasLegacyTracking && $don!==null)
+                ?$this->getOutOfStockItems($don,$stockByHadeeya,$hadeeyas)
+                :[];
+            $isOutOfStock=!empty($oosItems);
             $missingAddress=!$hasActiveShipment
+                && !$isNoHadeeya
                 && (($con!==null && $cAddr==='') || ($con===null && $cid===''))
                 && !$this->isDonationNoShipping($hStatus)
                 && !($don!==null && $hStatus==='' && $hId==='');
-            $missingHadeeya=$don!==null && $this->isDonationPendingFollowUp($hStatus,$hId,$hasActiveShipment);
-            $needsCallCenter=$missingAddress || $missingHadeeya || $isReturned;
+            $missingHadeeya=!$isNoHadeeya && $don!==null && $this->isDonationPendingFollowUp($hStatus,$hId,$hasActiveShipment);
+            $needsCallCenter=$missingAddress || $missingHadeeya || $isReturned || $isOutOfStock;
 
             // Skip active tasks whose donor already has complete info or whose parcel is already shipped/preparing
             if($isActive && !$needsCallCenter){
@@ -2659,6 +2725,8 @@ final class Api {
             $t['hadeeya_qty']=$hQty;
             $t['missing_address']=$missingAddress;
             $t['missing_hadeeya']=$missingHadeeya;
+            $t['is_out_of_stock']=$isOutOfStock;
+            $t['out_of_stock_items']=$oosItems;
             $t['is_returned']=$isReturned;
             $t['shipment_status']=$shipStatus;
             $t['shipment_tracking_no']=(string)($ship['tracking_no']??'');
@@ -2673,6 +2741,7 @@ final class Api {
             if($isActive && $needsCallCenter){
                 if($missingAddress)$queueCounts['need_address']++;
                 if($missingHadeeya)$queueCounts['need_hadeeya']++;
+                if($isOutOfStock)$queueCounts['out_of_stock']++;
                 if($isReturned)$queueCounts['returned']++;
                 if(in_array($status,['no_answer','callback'],true))$queueCounts['retry']++;
             }
@@ -2683,6 +2752,7 @@ final class Api {
                 'open_all'=>$isOpenQueue,
                 'need_address'=>$isActive && $missingAddress,
                 'need_hadeeya'=>$isActive && $missingHadeeya,
+                'out_of_stock'=>$isActive && $isOutOfStock,
                 'returned'=>$isActive && $isReturned,
                 'retry'=>$isActive && $needsCallCenter && in_array($status,['no_answer','callback'],true),
                 'wrong_number'=>$isWrongNumber,
@@ -3223,6 +3293,7 @@ final class Api {
 
         $hadeeyas=[];
         foreach($this->store->summaries('hadeeya') as $h)$hadeeyas[$h['id']]=$h['name']??'';
+        $stockByHadeeya=$this->buildStockByHadeeya();
 
         $activeShipmentDonIds=[];
         $returnedShipmentsByDon=[];
@@ -3318,12 +3389,21 @@ final class Api {
             $hQty=max(1,(int)($d['hadeeya_qty']??1));
             $hName=$hId!==''?($hadeeyas[$hId]??'ของฮาดียะห์'):'';
 
+            if(in_array($hStatus,['no_hadeeya','none'],true) || Schema::isNoHadeeyaName($hName))continue;
+
+            $hasLegacyTrk=trim((string)($d['legacy_tracking']??''))!=='';
+            $oosItems=!$hasLegacyTrk?$this->getOutOfStockItems($d,$stockByHadeeya,$hadeeyas):[];
+            $isOos=!empty($oosItems);
             $missingAddr=(!$hasAddr) && !$this->isDonationNoShipping($hStatus) && !($hStatus==='' && $hId==='');
             $missingHad=$this->isDonationPendingFollowUp($hStatus,$hId,false);
-            if(!$missingAddr && !$missingHad)continue;
+            if(!$missingAddr && !$missingHad && !$isOos)continue;
 
             $amtFmt=number_format(((int)($d['amount_satang']??0))/100,2);
-            if($hName!=='' && !$hasAddr && !$this->isDonationNoShipping($hStatus)){
+            if($isOos){
+                $oosNames=implode(', ',array_map(fn($x)=>$x['name']." (เหลือ {$x['stock']}/ต้องการ {$x['need']})",$oosItems));
+                $tTitle="📦 ฮาดียะห์หมดสต็อก: โทรถามเปลี่ยนรายการใหม่ ({$oosNames}) - {$cName}";
+                $tPriority='high';
+            } elseif($hName!=='' && !$hasAddr && !$this->isDonationNoShipping($hStatus)){
                 $tTitle="📞 โทรขอที่อยู่จัดส่งฮาดียะห์: {$hName} ({$cName})";
                 $tPriority='high';
             } elseif($this->isDonationPendingFollowUp($hStatus,$hId)){
@@ -3335,6 +3415,7 @@ final class Api {
             }
             $noteParts=array_filter([
                 "ยอดบริจาค: ฿{$amtFmt}",
+                $isOos?"⚠️ ของหมดสต็อก: {$oosNames}":'',
                 $hName!==''?"ขอรับฮาดียะห์: {$hName} ({$hQty} ชิ้น)":($hStatus==='contacting'?'ระบุ: อยู่ระหว่างการติดต่อ':''),
                 $cPhone!==''?"โทร: {$cPhone}":'',
                 $hasAddr?"ที่อยู่: {$cAddr}":'⚠️ ยังไม่มีที่อยู่จัดส่งในระบบ',

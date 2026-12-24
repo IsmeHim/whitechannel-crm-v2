@@ -207,14 +207,26 @@ final class Schema {
                 $hasExplicitList?'':(string)($out['hadeeya_id']??''),
                 (int)($out['hadeeya_qty']??0)
             );
-            if($out['hadeeya_status']==='no_hadeeya' && !$hasExplicitList){
+            if($out['hadeeya_status']==='no_hadeeya' || $out['hadeeya_status']==='none'){
                 $normItems=[];
+            } elseif($normItems){
+                $hasRealItem=false;
+                foreach($normItems as $ni){
+                    $hRec=$store->read('hadeeya',(string)($ni['hadeeya_id']??''));
+                    if(!$hRec || !self::isNoHadeeyaName((string)($hRec['name']??''))){
+                        $hasRealItem=true;
+                        break;
+                    }
+                }
+                if(!$hasRealItem){
+                    $out['hadeeya_status']='no_hadeeya';
+                    $normItems=[];
+                }
             }
             $out['hadeeya_items']=$normItems;
             if($normItems){
                 $out['hadeeya_id']=$normItems[0]['hadeeya_id'];
                 $out['hadeeya_qty']=array_sum(array_column($normItems,'qty'));
-                if($out['hadeeya_status']==='no_hadeeya')$out['hadeeya_status']='contacting';
             } else {
                 $out['hadeeya_id']='';
                 $out['hadeeya_qty']=0;
@@ -296,6 +308,11 @@ final class Schema {
             $out[]=['hadeeya_id'=>(string)$hid,'qty'=>(int)$q];
         }
         return $out;
+    }
+    public static function isNoHadeeyaName(string $name): bool {
+        $clean=trim($name);
+        if($clean==='')return false;
+        return (bool)preg_match('/(ไม่รับ|ไม่เอา|ไม่ประสงค์รับ|ไม่ต้องส่ง|สละสิทธิ์)/u',$clean);
     }
     public static function formatPhone(string $raw): string {
         $digits=preg_replace('/\D+/','',$raw)??'';
