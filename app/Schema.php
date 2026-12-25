@@ -116,7 +116,7 @@ final class Schema {
                 'received_at'=>['label'=>'วันที่ผู้บริจาคได้รับ','type'=>'date'],
                 'note'=>['label'=>'รายละเอียด / ที่อยู่จัดส่งเพิ่มเติม','type'=>'textarea','placeholder'=>'ระบุหมายเหตุการจัดส่ง เช่น ฝากไว้ที่ป้อมยาม หรือโทรแจ้งก่อนส่ง…'],
                 'proof_file_id'=>['label'=>'ไฟล์หลักฐานรับ/ส่งของ','type'=>'text','readonly'=>true,'placeholder'=>'แนบไฟล์รูปสลิปขนส่งได้หลังจากบันทึกรายการแล้ว'],
-            ],'columns'=>['donation_id','hadeeya_id','lot_id','quantity','tracking_no','status','sent_at']],
+            ],'columns'=>['donation_id','hadeeya_id','tracking_no','status']],
             'tasks'=>['label'=>'Call Center / งานติดตาม','icon'=>'clipboard-list','prefix'=>'tsk','fields'=>[
                 'title'=>['label'=>'หัวข้องานติดตาม','type'=>'text','required'=>true,'placeholder'=>'เช่น โทรขอบคุณและสอบถามที่อยู่จัดส่งฮาดียะห์'],
                 'contact_id'=>['label'=>'สมาชิก / ผู้บริจาคที่ต้องติดต่อ','type'=>'relation','module'=>'contacts','placeholder'=>'คลิกเพื่อเลือก หรือพิมพ์ชื่อ/เบอร์โทรสมาชิก…'],

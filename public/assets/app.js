@@ -2,6 +2,46 @@
 (() => {
   const $ = (s, root=document) => root.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  const stripLeadEmoji = s => String(s ?? '').replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\s]+/u, '').trim() || String(s ?? '');
+  const svgIcon = (name, size=14) => {
+    const p = {
+      phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      phoneOff: '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/>',
+      package: '<path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>',
+      refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+      alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+      gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+      store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+      truck: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+      printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+      message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      tag: '<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/>',
+      zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+      user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      rotateCcw: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+      bellOff: '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line x1="2" y1="2" x2="22" y2="22"/>',
+      eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+      eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+      tv: '<rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>',
+      sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+      clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+      trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+      map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+      coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+      heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+      barChart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+      target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+      layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>'
+    };
+    return `<svg class="ui-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name]||''}</svg>`;
+  };
   const money = n => new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',maximumFractionDigits:2}).format(Number(n || 0)/100);
   const num = n => new Intl.NumberFormat('th-TH').format(Number(n||0));
   const dateDisplay = d => {if(!d)return '—'; const v=String(d);return /^\d{4}-\d\d-\d\d/.test(v)?v.slice(0,10):v;};
@@ -97,7 +137,7 @@
     const presets=[['all','ทั้งหมด'],['today','วันนี้'],['7d','7 วันล่าสุด'],['month','เดือนนี้'],['last_month','เดือนที่แล้ว'],['year','ปีนี้']];
     return `<div class="date-filter-bar">
       <div class="date-presets">
-        <span class="date-presets-label">📅 ช่วงวันที่:</span>
+        <span class="date-presets-label">${svgIcon('calendar',13)} ช่วงวันที่:</span>
         ${presets.map(([k,lbl])=>`<button type="button" class="date-preset-btn ${state.datePreset===k?'active':''}" data-dpreset="${k}">${esc(lbl)}</button>`).join('')}
       </div>
       <div class="date-inputs">
@@ -118,11 +158,20 @@
     $('#clear-date-filter')?.addEventListener('click',()=>{state.dateFrom='';state.dateTo='';state.datePreset='all';state.page=1;render();});
   }
   const csrf=()=> $('meta[name="csrf-token"]')?.content || '';
+  const liveSyncCh=(typeof BroadcastChannel!=='undefined')?new BroadcastChannel('whitechannel-crm-live'):null;
+  const notifyLiveWallboard=(action,params)=>{
+    if(!liveSyncCh)return;
+    const mod=params?.module||'';
+    if(['module','record','quick-status','callcenter-resolve'].includes(action)&&(!mod||['donations','campaigns','contacts'].includes(mod))){
+      try{liveSyncCh.postMessage({type:'sync',action,mod,ts:Date.now()});}catch(_){}
+    }
+  };
   const api=async(action,params={},method='GET',body=null)=>{
     const url=new URL(location.pathname,location.href);url.searchParams.set('api',action);for(const[k,v]of Object.entries(params)){if(v!==undefined&&v!==null&&v!=='')url.searchParams.set(k,v);}
     const response=await fetch(url,{method,credentials:'same-origin',headers:{...(method!=='GET'?{'Content-Type':'application/json','X-CSRF-Token':csrf()}:{}),'Accept':'application/json'},body:body===null?null:JSON.stringify(body),cache:'no-store'});
     const data=await response.json().catch(()=>({error:`HTTP ${response.status}`}));
     if(!response.ok)throw new Error(data.error || `HTTP ${response.status}`);
+    if(method!=='GET')notifyLiveWallboard(action,params);
     return data;
   };
   const toast=(msg,error=false)=>{const root=$('#toast-root');if(!root){const el=$('#auth-message');if(el)el.textContent=msg;return;}const box=document.createElement('div');box.className='toast'+(error?' error':'');box.textContent=msg;root.append(box);setTimeout(()=>box.remove(),4300);};
@@ -283,12 +332,12 @@
     };
 
     const defaultPlaylistSteps = [
-      { key:'ranking', label:'🏆 อันดับจังหวัดสูงสุด', enabled:true,  seconds:10 },
-      { key:'map',     label:'🗺️ แผนที่ประเทศไทย',     enabled:true,  seconds:5  },
-      { key:'feed',    label:'♥ รายการร่วมบุญล่าสุด',  enabled:true,  seconds:8  },
-      { key:'hero',    label:'💰 ยอดรวม & เป้าหมาย',   enabled:false, seconds:8  },
-      { key:'geo',     label:'🗺️ แผนที่ + จังหวัดคู่กัน', enabled:false, seconds:8  },
-      { key:'all',     label:'🎬 ครบทุกส่วน',          enabled:false, seconds:10 }
+      { key:'ranking', icon:'trophy', label:'อันดับจังหวัดสูงสุด', enabled:true,  seconds:10 },
+      { key:'map',     icon:'map',    label:'แผนที่ประเทศไทย',     enabled:true,  seconds:5  },
+      { key:'feed',    icon:'heart',  label:'รายการร่วมบุญล่าสุด',  enabled:true,  seconds:8  },
+      { key:'hero',    icon:'coins',  label:'ยอดรวม & เป้าหมาย',   enabled:false, seconds:8  },
+      { key:'geo',     icon:'map',    label:'แผนที่ + จังหวัดคู่กัน', enabled:false, seconds:8  },
+      { key:'all',     icon:'layers', label:'ครบทุกส่วน',          enabled:false, seconds:10 }
     ];
     let wbPlaylist = { playing: false, steps: defaultPlaylistSteps.map(s => ({ ...s })) };
     try{
@@ -312,6 +361,7 @@
     ]);
 
     let currentData = initialData;
+    let lastRev = String(initialData.rev || '');
     let displayedSatang = Number(initialData.confirmed_satang || 0);
     let animFrame = null;
     let seenIds = new Set((initialData.recent_feed || []).map(x => x.id));
@@ -334,7 +384,7 @@
           <span class="wb-live-pill"><i class="wb-live-dot"></i> LIVE</span>
           <div>
             <div class="wb-brand-title">WHITE CHANNEL · จอสดรายงานยอดระดมทุน</div>
-            <div class="wb-brand-sub">อัปเดตข้อมูลอัตโนมัติทุก 5 วินาที</div>
+            <div class="wb-brand-sub">อัปเดตยอดอัตโนมัติแบบเรียลไทม์ (ทุก 2 วินาที)</div>
           </div>
           <div class="wb-clock" id="wb-clock">--:--:-- น.</div>
         </div>
@@ -345,8 +395,8 @@
             <button type="button" class="wb-scope-btn ${wbScope==='all'?'active':''}" data-wb-scope="all">ยอดสะสมโครงการ</button>
             <button type="button" class="wb-scope-btn ${wbScope==='today'?'active':''}" data-wb-scope="today">ยอดเฉพาะวันนี้</button>
           </div>
-          <button type="button" class="wb-ctrl-btn ${soundOn?'active':''}" id="wb-sound-btn" title="เปิด/ปิดเสียงกระดิ่งเมื่อมียอดบริจาคใหม่">${soundOn?'🔔 เสียงเปิด':'🔕 ปิดเสียง'}</button>
-          <button type="button" class="wb-ctrl-btn ${strictPrivacy?'active':''}" id="wb-privacy-btn" title="สลับโหมดซ่อนชื่อผู้บริจาคทั้งหมดบนหน้าจอ">${strictPrivacy?'👁 ซ่อนชื่อทั้งหมด':'👁 แสดงชื่อย่อ'}</button>
+          <button type="button" class="wb-ctrl-btn ${soundOn?'active':''}" id="wb-sound-btn" title="เปิด/ปิดเสียงกระดิ่งเมื่อมียอดบริจาคใหม่">${soundOn?`${svgIcon('bell',14)} เสียงเปิด`:`${svgIcon('bellOff',14)} ปิดเสียง`}</button>
+          <button type="button" class="wb-ctrl-btn ${strictPrivacy?'active':''}" id="wb-privacy-btn" title="สลับโหมดซ่อนชื่อผู้บริจาคทั้งหมดบนหน้าจอ">${strictPrivacy?`${svgIcon('eyeOff',14)} ซ่อนชื่อทั้งหมด`:`${svgIcon('eye',14)} แสดงชื่อย่อ`}</button>
           <button type="button" class="wb-ctrl-btn" id="wb-test-alert-btn" title="ทดสอบเสียงกระดิ่งและแบนเนอร์ฉลองยอดใหม่">✦ ทดสอบ</button>
           <button type="button" class="wb-ctrl-btn fullscreen-btn" id="wb-fullscreen-btn">⛶ เต็มจอทีวี</button>
         </div>
@@ -354,40 +404,40 @@
 
       <div class="wb-scene-bar">
         <div class="wb-scene-presets">
-          <span class="wb-scene-label">🎬 ฉาก LIVE:</span>
+          <span class="wb-scene-label">${svgIcon('layers',13)} ฉาก LIVE:</span>
           <button type="button" class="wb-scene-pill" data-wb-preset="all">ครบทุกส่วน</button>
-          <button type="button" class="wb-scene-pill" data-wb-preset="hero">💰 ยอด & เป้าหมาย</button>
-          <button type="button" class="wb-scene-pill" data-wb-preset="ranking">🏆 อันดับจังหวัด</button>
-          <button type="button" class="wb-scene-pill" data-wb-preset="map">🗺️ แผนที่</button>
-          <button type="button" class="wb-scene-pill" data-wb-preset="geo">🗺️ แผนที่+จังหวัด</button>
-          <button type="button" class="wb-scene-pill" data-wb-preset="feed">♥ รายการล่าสุด</button>
+          <button type="button" class="wb-scene-pill" data-wb-preset="hero">${svgIcon('coins',13)} ยอด & เป้าหมาย</button>
+          <button type="button" class="wb-scene-pill" data-wb-preset="ranking">${svgIcon('trophy',13)} อันดับจังหวัด</button>
+          <button type="button" class="wb-scene-pill" data-wb-preset="map">${svgIcon('map',13)} แผนที่</button>
+          <button type="button" class="wb-scene-pill" data-wb-preset="geo">${svgIcon('map',13)} แผนที่+จังหวัด</button>
+          <button type="button" class="wb-scene-pill" data-wb-preset="feed">${svgIcon('heart',13)} รายการล่าสุด</button>
         </div>
 
         <div class="wb-controls">
           <button type="button" class="wb-ctrl-btn ${wbPlaylist.playing?'active':''}" id="wb-autoplay-btn" title="เปิด/ปิดโหมดสลับหน้าจออัตโนมัติตามเวลาที่ตั้งไว้">▶ สลับหน้าอัตโนมัติ</button>
           <div class="wb-picker-wrap" id="wb-playlist-wrap">
-            <button type="button" class="wb-ctrl-btn" id="wb-playlist-btn" title="เลือกหน้าและตั้งจำนวนวินาทีของการสลับหน้าอัตโนมัติ">⏱ ตั้งเวลาสลับ ▾</button>
+            <button type="button" class="wb-ctrl-btn" id="wb-playlist-btn" title="เลือกหน้าและตั้งจำนวนวินาทีของการสลับหน้าอัตโนมัติ">${svgIcon('clock',14)} ตั้งเวลาสลับ ▾</button>
             <div class="wb-playlist-popover hidden" id="wb-playlist-popover">
               <div class="wb-popover-title"><span>ลำดับและเวลาสลับหน้าอัตโนมัติ</span><small class="muted">วินาที/หน้า</small></div>
               ${wbPlaylist.steps.map(st => `<div class="wb-playlist-row">
-                <label><input type="checkbox" data-pl-chk="${esc(st.key)}" ${st.enabled?'checked':''}> <span>${esc(st.label)}</span></label>
+                <label><input type="checkbox" data-pl-chk="${esc(st.key)}" ${st.enabled?'checked':''}> <span>${svgIcon(st.icon||'layers',13)} ${esc(stripLeadEmoji(st.label))}</span></label>
                 <span class="wb-sec-wrap"><input type="number" class="wb-sec-input" min="2" max="300" data-pl-sec="${esc(st.key)}" value="${st.seconds}"> วิ</span>
               </div>`).join('')}
             </div>
           </div>
-          <button type="button" class="wb-ctrl-btn" id="wb-clean-chrome-btn" title="ซ่อนแถบเมนูด้านบนทั้งหมด เพื่อนำภาพเฉพาะส่วนที่เลือกขึ้นจอทีวีสดหรือ OBS">📺 ซ่อนแถบเมนู</button>
+          <button type="button" class="wb-ctrl-btn" id="wb-clean-chrome-btn" title="ซ่อนแถบเมนูด้านบนทั้งหมด เพื่อนำภาพเฉพาะส่วนที่เลือกขึ้นจอทีวีสดหรือ OBS">${svgIcon('tv',14)} ซ่อนแถบเมนู</button>
           <div class="wb-picker-wrap" id="wb-picker-wrap">
-            <button type="button" class="wb-ctrl-btn" id="wb-picker-btn">🎛 ผสมส่วนเอง ▾</button>
+            <button type="button" class="wb-ctrl-btn" id="wb-picker-btn">${svgIcon('sliders',14)} ผสมส่วนเอง ▾</button>
             <div class="wb-widget-popover hidden" id="wb-widget-popover">
               <div class="wb-popover-title"><span>เลือกส่วนที่ต้องการให้ออกจอ LIVE</span><small class="muted">เลือกผสมได้</small></div>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="hero"> <span>💰 ยอดบริจาคหลัก</span></label>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="goal"> <span>🎯 หลอดความคืบหน้าเป้าหมาย</span></label>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="kpis"> <span>📊 การ์ดสถิติย่อย 4 ช่อง</span></label>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="map"> <span>🗺️ แผนที่ประเทศไทย 77 จังหวัด</span></label>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="ranking"> <span>🏆 อันดับจังหวัดสูงสุด</span></label>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="feed"> <span>♥ รายการร่วมบริจาคล่าสุด</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="hero"> <span>${svgIcon('coins',13)} ยอดบริจาคหลัก</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="goal"> <span>${svgIcon('target',13)} หลอดความคืบหน้าเป้าหมาย</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="kpis"> <span>${svgIcon('barChart',13)} การ์ดสถิติย่อย 4 ช่อง</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="map"> <span>${svgIcon('map',13)} แผนที่ประเทศไทย 77 จังหวัด</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="ranking"> <span>${svgIcon('trophy',13)} อันดับจังหวัดสูงสุด</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="feed"> <span>${svgIcon('heart',13)} รายการร่วมบริจาคล่าสุด</span></label>
               <div class="wb-popover-divider"></div>
-              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="celebrate"> <span>🎉 แถบแจ้งเตือนเมื่อมียอดใหม่เข้า</span></label>
+              <label class="wb-widget-chk"><input type="checkbox" data-wb-wchk="celebrate"> <span>${svgIcon('bell',13)} แถบแจ้งเตือนเมื่อมียอดใหม่เข้า</span></label>
             </div>
           </div>
         </div>
@@ -591,7 +641,7 @@
       const inspectTarget = wbHoveredProv || pulseProvince || (data.top_provinces?.[0]?.province || '');
       const inspectAmt = inspectTarget ? Number(provAmts[inspectTarget] || 0) : 0;
       const hoverPillHtml = inspectTarget
-        ? `<div class="wb-map-hover-pill" id="wb-map-hover-pill"><span>📍 จ.${esc(inspectTarget)}</span><strong>${esc(money(inspectAmt))}</strong></div>`
+        ? `<div class="wb-map-hover-pill" id="wb-map-hover-pill"><span>${svgIcon('pin',13)} จ.${esc(inspectTarget)}</span><strong>${esc(money(inspectAmt))}</strong></div>`
         : '';
 
       return `${controlsHtml}<svg class="wb-map-svg" id="wb-live-svg" viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}" aria-hidden="true"><g>${paths}</g>${topPins}${pulseSvg}</svg>${hoverPillHtml}`;
@@ -644,7 +694,7 @@
       return `<section class="wb-card">
         <div class="wb-ranking-solo-head">
           <div>
-            <h2 class="wb-ranking-solo-title">🏆 อันดับจังหวัดที่ร่วมบริจาคสูงสุด</h2>
+            <h2 class="wb-ranking-solo-title">${svgIcon('trophy',20)} อันดับจังหวัดที่ร่วมบริจาคสูงสุด</h2>
             <div class="wb-ranking-solo-sub">${esc(sel.name)} · ${wbScope === 'today' ? `ยอดประจำวันที่ ${esc(data.today_date)}` : 'ยอดสะสมที่ยืนยันแล้ว'}</div>
           </div>
           ${!wbWidgets.hero ? `<div class="wb-ranking-solo-total"><span>ยอดบริจาครวม</span><strong id="wb-solo-total-amount">${esc(money(data.confirmed_satang || 0))}</strong></div>` : ''}
@@ -762,7 +812,7 @@
 
       if(splitGeoCards){
         panels.push(`<section class="wb-card wb-map-card">
-          <div class="wb-card-head"><h3>🗺️ แผนที่ผู้ร่วมบุญทั่วไทย (77 จังหวัด)</h3><small>${esc(pulseNote)}</small></div>
+          <div class="wb-card-head"><h3>${svgIcon('map',16)} แผนที่ผู้ร่วมบุญทั่วไทย (77 จังหวัด)</h3><small>${esc(pulseNote)}</small></div>
           <div class="wb-map-box wb-map-tall" id="wb-interactive-map-box">${buildMapSvgMarkup(data, true)}</div>
           ${buildMapFooterHtml(activeProvCnt)}
         </section>`);
@@ -770,18 +820,18 @@
       } else if(wbWidgets.map && wbWidgets.ranking){
         panels.push(`<section class="wb-card wb-map-card">
           <div>
-            <div class="wb-card-head"><h3>🗺️ พื้นที่ผู้ร่วมบุญทั่วไทย</h3><small>${esc(pulseNote)}</small></div>
+            <div class="wb-card-head"><h3>${svgIcon('map',16)} พื้นที่ผู้ร่วมบุญทั่วไทย</h3><small>${esc(pulseNote)}</small></div>
             <div class="wb-map-box" id="wb-interactive-map-box">${buildMapSvgMarkup(data, false)}</div>
             ${buildMapFooterHtml(activeProvCnt)}
           </div>
           <div>
-            <div class="wb-card-head"><h3>🏆 อันดับจังหวัดสูงสุด (Top 5)</h3></div>
+            <div class="wb-card-head"><h3>${svgIcon('trophy',16)} อันดับจังหวัดสูงสุด (Top 5)</h3></div>
             <div class="wb-top-prov-list">${buildCompactRankingHtml(data, 5)}</div>
           </div>
         </section>`);
       } else if(wbWidgets.map){
         panels.push(`<section class="wb-card wb-map-card">
-          <div class="wb-card-head"><h3>🗺️ แผนที่ผู้ร่วมบุญทั่วไทย (77 จังหวัด)</h3><small>${esc(pulseNote)}</small></div>
+          <div class="wb-card-head"><h3>${svgIcon('map',16)} แผนที่ผู้ร่วมบุญทั่วไทย (77 จังหวัด)</h3><small>${esc(pulseNote)}</small></div>
           <div class="wb-map-box wb-map-tall" id="wb-interactive-map-box">${buildMapSvgMarkup(data, true)}</div>
           ${buildMapFooterHtml(activeProvCnt)}
         </section>`);
@@ -910,7 +960,7 @@
             wbHoveredProv = pEl.dataset.wbProv;
             if(hoverPill){
               const amt = Number((data.province_amounts || {})[wbHoveredProv] || 0);
-              hoverPill.innerHTML = `<span>📍 จ.${esc(wbHoveredProv)}</span><strong>${esc(money(amt))}</strong>`;
+              hoverPill.innerHTML = `<span>${svgIcon('pin',13)} จ.${esc(wbHoveredProv)}</span><strong>${esc(money(amt))}</strong>`;
             }
           };
           pEl.addEventListener('mouseenter', updateInspect);
@@ -930,15 +980,21 @@
 
     renderWallboardData(initialData, true);
 
-    // Poll every 5 seconds when visible
+    // Smart real-time polling every 2 seconds (skips DOM render when unchanged) + instant cross-tab sync
     let pollBusy = false;
     const pollNow = async (resetSeen = false) => {
       if(pollBusy || document.hidden) return;
       pollBusy = true;
       try{
         const prevTot = Number(currentData.confirmed_satang || 0);
-        const next = await api('wallboard', { campaign_id: wbSelectedCampaign, scope: wbScope });
+        const next = await api('wallboard', {
+          campaign_id: wbSelectedCampaign,
+          scope: wbScope,
+          ...(!resetSeen && lastRev ? { since_rev: lastRev } : {})
+        });
         if(!shellEl.isConnected) return;
+        if(!resetSeen && next?.unchanged) return;
+        if(next?.rev) lastRev = String(next.rev);
         if(resetSeen){
           seenIds = new Set((next.recent_feed || []).map(x => x.id));
           highlightedIds.clear();
@@ -970,9 +1026,11 @@
       finally{ pollBusy = false; }
     };
 
-    const pollTimer = setInterval(() => pollNow(false), 5000);
+    const pollTimer = setInterval(() => pollNow(false), 2000);
     const onVisChange = () => { if(!document.hidden) pollNow(false); };
+    const onLiveSync = () => { pollNow(false); };
     document.addEventListener('visibilitychange', onVisChange);
+    liveSyncCh?.addEventListener('message', onLiveSync);
 
     // Auto-Rotate Playlist Engine & Custom Widget Popover Wiring
     let playlistIdx = 0;
@@ -1199,7 +1257,7 @@
       soundOn = !soundOn;
       localStorage.setItem('wb-sound', soundOn ? '1' : '0');
       soundBtn.classList.toggle('active', soundOn);
-      soundBtn.textContent = soundOn ? '🔔 เสียงเปิด' : '🔕 ปิดเสียง';
+      soundBtn.innerHTML = soundOn ? `${svgIcon('bell',14)} เสียงเปิด` : `${svgIcon('bellOff',14)} ปิดเสียง`;
       if(soundOn) playBroadcastChime();
     });
 
@@ -1208,7 +1266,7 @@
       strictPrivacy = !strictPrivacy;
       localStorage.setItem('wb-privacy', strictPrivacy ? '1' : '0');
       privBtn.classList.toggle('active', strictPrivacy);
-      privBtn.textContent = strictPrivacy ? '👁 ซ่อนชื่อทั้งหมด' : '👁 แสดงชื่อย่อ';
+      privBtn.innerHTML = strictPrivacy ? `${svgIcon('eyeOff',14)} ซ่อนชื่อทั้งหมด` : `${svgIcon('eye',14)} แสดงชื่อย่อ`;
       renderWallboardData(currentData, true);
     });
 
@@ -1287,6 +1345,7 @@
       if(idleTimer) clearTimeout(idleTimer);
       if(animFrame) cancelAnimationFrame(animFrame);
       document.removeEventListener('visibilitychange', onVisChange);
+      liveSyncCh?.removeEventListener('message', onLiveSync);
       document.removeEventListener('fullscreenchange', syncFsButton);
       document.removeEventListener('click', onDocClick);
       if(wakeLockSentinel){
@@ -1319,48 +1378,48 @@
       if(column==='cc_donor'){
         const name=row.contact_name || (row.contact_id?(state.options.contacts?.[row.contact_id]||''):'') || 'ผู้บริจาค';
         const phone=row.contact_phone || (row.contact_id?(state.optionItems?.contacts?.[row.contact_id]?.phone||''):'');
-        const phoneHtml=phone?`<a class="cc-tel-link" href="tel:${esc(phone)}" title="คลิกเพื่อโทรออก">📞 ${esc(phone)}</a>`:`<span class="cc-tag warn">ไม่มีเบอร์โทร</span>`;
+        const phoneHtml=phone?`<a class="cc-tel-link" href="tel:${esc(phone)}" title="คลิกเพื่อโทรออก">${svgIcon('phone',13)} ${esc(phone)}</a>`:`<span class="cc-tag warn">ไม่มีเบอร์โทร</span>`;
         return `<div class="cc-donor-cell"><span class="cc-donor-name">${esc(name)}</span>${phoneHtml}</div>`;
       }
       if(column==='cc_detail'){
         const badges=[];
         const isDoneRow=row.status==='done'||row.status==='unreachable';
         if(row.is_returned){
-          badges.push(`<span class="cc-tag red">📦 พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</span>`);
+          badges.push(`<span class="cc-tag red">${svgIcon('package',12)} พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</span>`);
           if(row.shipment_tracking_no)badges.push(`<span class="cc-tag muted">เลขเดิม: ${esc(row.shipment_tracking_no)}</span>`);
         }
         if(row.is_out_of_stock){
           const oosList=Array.isArray(row.out_of_stock_items)?row.out_of_stock_items:[];
           const oosTxt=oosList.map(x=>`${x.name} (เหลือ ${num(x.stock)}/${num(x.need)})`).join(', ');
-          badges.push(`<span class="cc-tag red">📦 ของหมดสต็อก (โทรถามเปลี่ยนฮาดียะห์ใหม่)${oosTxt?`: ${esc(oosTxt)}`:''}</span>`);
+          badges.push(`<span class="cc-tag red">${svgIcon('package',12)} ของหมดสต็อก (โทรถามเปลี่ยนฮาดียะห์ใหม่)${oosTxt?`: ${esc(oosTxt)}`:''}</span>`);
         }
-        if(row.missing_address)badges.push(`<span class="cc-tag warn">📍 ขาดที่อยู่จัดส่ง</span>`);
-        else if(isDoneRow && row.contact_province)badges.push(`<span class="cc-tag ok">📍 จ.${esc(row.contact_province)}</span>`);
+        if(row.missing_address)badges.push(`<span class="cc-tag warn">${svgIcon('pin',12)} ขาดที่อยู่จัดส่ง</span>`);
+        else if(isDoneRow && row.contact_province)badges.push(`<span class="cc-tag ok">${svgIcon('pin',12)} จ.${esc(row.contact_province)}</span>`);
 
-        if(row.missing_hadeeya)badges.push(`<span class="cc-tag warn">🎁 รอถามฮาดียะห์</span>`);
+        if(row.missing_hadeeya)badges.push(`<span class="cc-tag warn">${svgIcon('gift',12)} รอถามฮาดียะห์</span>`);
         else if(row.hadeeya_name && !['none','no_hadeeya'].includes(row.hadeeya_status)){
-          badges.push(`<span class="cc-tag gift">🎁 ${esc(row.hadeeya_name)}${Number(row.hadeeya_qty||1)>1?` ×${num(row.hadeeya_qty)}`:''}</span>`);
+          badges.push(`<span class="cc-tag gift">${svgIcon('gift',12)} ${esc(row.hadeeya_name)}${Number(row.hadeeya_qty||1)>1?` ×${num(row.hadeeya_qty)}`:''}</span>`);
         } else if(isDoneRow && row.hadeeya_status==='self_pickup'){
-          badges.push(`<span class="cc-tag ok">🏪 มารับเอง</span>`);
+          badges.push(`<span class="cc-tag ok">${svgIcon('store',12)} มารับเอง</span>`);
         } else if(isDoneRow && ['none','no_hadeeya'].includes(row.hadeeya_status)){
           badges.push(`<span class="cc-tag muted">ไม่รับฮาดียะห์</span>`);
         }
 
         const mainLine=row.donation_amount_satang
           ? `<strong>${money(row.donation_amount_satang)}</strong>${row.campaign_name?` · ${esc(row.campaign_name)}`:''}`
-          : esc(String(row.title||'งานติดตาม'));
+          : esc(stripLeadEmoji(row.title||'งานติดตาม'));
         return `<div class="cc-info-main">${mainLine}</div>${badges.length?`<div class="cc-row-badges">${badges.join('')}</div>`:''}`;
       }
       if(column==='cc_status'){
         const st=String(row.status||'open');
         if(st==='callback'){
           const dStr=dateDisplay(row.due_date);
-          return `<span class="pill blue">📅 นัดโทร ${esc(dStr)}</span>`;
+          return `<span class="pill blue">${svgIcon('calendar',12)} นัดโทร ${esc(dStr)}</span>`;
         }
-        if(st==='no_answer')return `<span class="pill yellow">📵 โทรไม่ติด</span>`;
-        if(st==='done')return `<span class="pill green">✓ เสร็จสิ้น</span>`;
-        if(st==='unreachable')return `<span class="pill red">⚠️ เบอร์ผิด</span>`;
-        return `<span class="pill yellow">📞 ยังไม่โทร</span>`;
+        if(st==='no_answer')return `<span class="pill yellow">${svgIcon('phoneOff',12)} โทรไม่ติด</span>`;
+        if(st==='done')return `<span class="pill green">${svgIcon('check',12)} เสร็จสิ้น</span>`;
+        if(st==='unreachable')return `<span class="pill red">${svgIcon('alert',12)} เบอร์ผิด</span>`;
+        return `<span class="pill yellow">${svgIcon('phone',12)} ยังไม่โทร</span>`;
       }
     }
     if(column==='contact_phone'){
@@ -1442,15 +1501,35 @@
     }
     if(module==='stock_lots' && column==='quantity'){
       const q=Number(value||0);
-      if(q<=0)return `<span class="pill red">⚠️ หมดสต็อก (0)</span>`;
-      if(q<=5)return `<span class="pill yellow">⚡ ใกล้หมด (${num(q)} ชิ้น)</span>`;
-      return `<span class="pill green">✓ ${num(q)} ชิ้น</span>`;
+      if(q<=0)return `<span class="pill red">${svgIcon('alert',12)} หมดสต็อก (0)</span>`;
+      if(q<=5)return `<span class="pill yellow">${svgIcon('zap',12)} ใกล้หมด (${num(q)} ชิ้น)</span>`;
+      return `<span class="pill green">${svgIcon('check',12)} ${num(q)} ชิ้น</span>`;
+    }
+    if(module==='shipments' && column==='donation_id'){
+      const full=state.options.donations?.[value]||String(value).slice(0,23);
+      const parts=full.split(' · ');
+      if(parts.length>=2){
+        const phone=parts[0].trim();
+        const rest=parts.slice(1).join(' · ').trim();
+        const isPhone=/^0[0-9-]{7,}$/.test(phone);
+        const mainHtml=isPhone?`<a href="tel:${esc(phone)}" title="คลิกเพื่อโทร">${esc(phone)}</a>`:esc(phone);
+        return `<div class="cell-stack"><div class="cell-stack-main">${mainHtml}</div><div class="cell-stack-sub" title="${esc(full)}">${esc(rest)}</div></div>`;
+      }
+      return `<span class="cell-trunc" title="${esc(full)}">${esc(full)}</span>`;
+    }
+    if(module==='shipments' && column==='hadeeya_id'){
+      const hName=state.options.hadeeya?.[value]||String(value).slice(0,23);
+      const qty=Math.max(1,Number(row?.quantity||1));
+      const lotFull=row?.lot_id?(state.options.stock_lots?.[row.lot_id]||''):'';
+      const lotCode=lotFull?lotFull.split(' · ')[0].trim():'';
+      return `<div class="cell-stack"><div class="cell-stack-main shp-gift-row"><span class="cell-trunc shp-gift" title="${esc(hName)}">${esc(hName)}</span><span class="shp-qty-tag">×${num(qty)}</span></div>${lotCode?`<div class="cell-stack-sub" title="${esc(lotFull)}">${esc(lotCode)}</div>`:''}</div>`;
     }
     if(module==='shipments' && column==='tracking_no'){
       const courier=row?.delivery_company_id?state.optionItems?.delivery_companies?.[row.delivery_company_id]:null;
       const tpl=courier?.tracking_url||'';
       const url=tpl&&tpl.includes('{tracking}')?tpl.replace('{tracking}',encodeURIComponent(value)):`https://www.google.com/search?q=${encodeURIComponent(value)}`;
-      return `<strong>${esc(value)}</strong> <a class="pill green" style="margin-left:5px;text-decoration:none" href="${esc(url)}" target="_blank" rel="noopener" title="คลิกเพื่อเช็กสถานะพัสดุ">↗ เช็กพัสดุ</a>`;
+      const sentStr=row?.sent_at?dateDisplay(row.sent_at):'';
+      return `<div class="cell-stack"><div class="cell-stack-main shp-trk-row"><span class="shp-trk-code" title="${esc(value)}">${esc(value)}</span><a class="shp-trk-link" href="${esc(url)}" target="_blank" rel="noopener" title="คลิกเพื่อเช็กสถานะพัสดุ">↗ เช็ก</a></div>${sentStr?`<div class="cell-stack-sub">ส่ง ${esc(sentStr)}</div>`:''}</div>`;
     }
     if(module==='donations' && column==='amount_satang'){
       const dStr=dateDisplay(row?.donated_at||row?.created_at);
@@ -1499,9 +1578,10 @@
       let label=field.options?.[String(value)]||String(value);
       let cls=pillClass(value);
       if(module==='shipments' && column==='status'){
-        const iconMap={preparing:'📦',shipped:'🚚',delivered:'✓',returned:'↺',cancelled:'✕'};
-        const icon=iconMap[String(value)]||'•';
-        return `<span class="pill ${cls}" style="font-size:11.5px;padding:5px 11px;gap:5px;font-weight:800;display:inline-flex;align-items:center">${icon} ${esc(label)}</span>`;
+        const iconMap={preparing:'package',shipped:'truck',delivered:'check',returned:'rotateCcw',cancelled:'x'};
+        const shortMap={preparing:'เตรียมจัดส่ง',shipped:'จัดส่งแล้ว',delivered:'รับสำเร็จ',returned:'ตีกลับ',cancelled:'ยกเลิก'};
+        const ico=iconMap[String(value)]?svgIcon(iconMap[String(value)],12):'';
+        return `<span class="pill ${cls} shp-status-pill">${ico} ${esc(shortMap[String(value)]||label)}</span>`;
       }
       if(canWrite && row && module && ['status','active','priority','hadeeya_status'].includes(column)){
         return `<select class="status-pill-select ${cls}" data-quick-module="${esc(module)}" data-quick-id="${esc(row.id)}" data-quick-field="${esc(column)}" title="คลิกเพื่อเปลี่ยนสถานะทันที">${Object.entries(field.options).map(([k,v])=>`<option value="${esc(k)}" ${String(value)===k?'selected':''}>${esc(v)}</option>`).join('')}</select>`;
@@ -1534,20 +1614,20 @@
       const st=row.status||'preparing';
       let acts='';
       if(st==='preparing'){
-        acts+=`<button type="button" class="btn small primary" data-print-shipment="${esc(row.id)}" title="พิมพ์ใบปะหน้าพัสดุสำหรับกล่องนี้">🖨 ป้ายส่งของ</button>`;
+        acts+=`<button type="button" class="btn small primary" data-print-shipment="${esc(row.id)}" title="พิมพ์ใบปะหน้าพัสดุสำหรับกล่องนี้">${svgIcon('printer',13)} ป้าย</button>`;
         if(canWrite){
-          acts+=`<button type="button" class="btn small quick-act-btn" data-ship-dispatch="${esc(row.id)}" title="บันทึกเลขพัสดุและจัดส่ง">🚚 ส่งพัสดุ</button>`;
+          acts+=`<button type="button" class="btn small quick-act-btn" data-ship-dispatch="${esc(row.id)}" title="บันทึกเลขพัสดุและจัดส่ง">${svgIcon('truck',13)} ส่ง</button>`;
         }
       } else if(st==='shipped'){
-        acts+=`<button type="button" class="btn small ghost" data-ship-notify="${esc(row.id)}" title="คัดลอกข้อความแจ้งผู้บริจาคทาง LINE / SMS" style="color:var(--accent-text);border-color:rgba(162,187,59,.4)">💬 แจ้งพัสดุ</button>`;
+        acts+=`<button type="button" class="btn small ghost shp-btn-notify" data-ship-notify="${esc(row.id)}" title="คัดลอกข้อความแจ้งผู้บริจาคทาง LINE / SMS">${svgIcon('message',13)} แจ้ง</button>`;
         if(canWrite){
-          acts+=`<button type="button" class="btn small primary quick-act-btn" data-qact-id="${esc(row.id)}" data-qact-val="delivered" title="ผู้รับได้รับของเรียบร้อยแล้ว">✓ รับสำเร็จ</button>`;
-          acts+=`<button type="button" class="btn small ghost" data-ship-return="${esc(row.id)}" title="พัสดุตีกลับ (คืนสต็อกเข้าคลัง)" style="color:#e05244">↺ ตีกลับ</button>`;
+          acts+=`<button type="button" class="btn small primary quick-act-btn" data-qact-id="${esc(row.id)}" data-qact-val="delivered" title="ผู้รับได้รับของเรียบร้อยแล้ว">${svgIcon('check',13)} รับแล้ว</button>`;
+          acts+=`<button type="button" class="btn small ghost shp-btn-return" data-ship-return="${esc(row.id)}" title="พัสดุตีกลับ (คืนสต็อกเข้าคลัง)">${svgIcon('rotateCcw',13)}</button>`;
         }
       } else if(st==='delivered'){
-        acts+=`<button type="button" class="btn small ghost" data-ship-notify="${esc(row.id)}" title="ดูหรือคัดลอกข้อความแจ้งพัสดุ">💬 ข้อความแจ้ง</button>`;
+        acts+=`<button type="button" class="btn small ghost shp-btn-notify" data-ship-notify="${esc(row.id)}" title="ดูหรือคัดลอกข้อความแจ้งพัสดุ">${svgIcon('message',13)} แจ้ง</button>`;
       }
-      acts+=`<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>`;
+      acts+=`<button class="btn small" data-view="${esc(row.id)}" title="ดูรายละเอียด">ดู</button>`;
       if(canWrite && !['delivered','returned','cancelled'].includes(st)){
         acts+=`<button class="btn small ghost" data-edit="${esc(row.id)}" title="แก้ไขข้อมูล">แก้ไข</button>`;
       }
@@ -1557,12 +1637,12 @@
       if(!canWrite)return `<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>`;
       const isDone=row.status==='done';
       const isWrong=row.status==='unreachable';
-      return `<button type="button" class="btn ${isDone?'small ghost':'primary cc-open-btn'}" data-cc-open="${esc(row.id)}">${isDone?'แก้ไขข้อมูล':(isWrong?'✏️ แก้เบอร์ / บันทึกผล':'📞 โทร / บันทึกผล')}</button>${delBtn}`;
+      return `<button type="button" class="btn ${isDone?'small ghost':'primary cc-open-btn'}" data-cc-open="${esc(row.id)}">${isDone?`${svgIcon('edit',13)} แก้ไขข้อมูล`:(isWrong?`${svgIcon('edit',13)} แก้เบอร์ / บันทึกผล`:`${svgIcon('phone',13)} โทร / บันทึกผล`)}</button>${delBtn}`;
     }
     if(m==='campaigns'){
-      return `${quickActionBtn(m,row,canWrite)}<button type="button" class="btn small" data-camp-report="${esc(row.id)}" title="เปิดรายงานสต็อกฮาดียะห์ของโครงการนี้">📊 ดูรายงาน</button>${canWrite?`<button type="button" class="btn small ghost" data-camp-link="${esc(row.id)}" title="จัดการรายการฮาดียะห์ที่ผูกกับโครงการ">🎁 ผูกฮาดียะห์</button>`:''}<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
+      return `${quickActionBtn(m,row,canWrite)}<button type="button" class="btn small" data-camp-report="${esc(row.id)}" title="เปิดรายงานสต็อกฮาดียะห์ของโครงการนี้">${svgIcon('barChart',13)} ดูรายงาน</button>${canWrite?`<button type="button" class="btn small ghost" data-camp-link="${esc(row.id)}" title="จัดการรายการฮาดียะห์ที่ผูกกับโครงการ">${svgIcon('gift',13)} ผูกฮาดียะห์</button>`:''}<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
     }
-    return `${quickActionBtn(m,row,canWrite)}<button class="btn small" data-view="${esc(row.id)}">${m==='contacts'?'♙ โปรไฟล์ 360°':(m==='donations'?'ดู':'ดูข้อมูล')}</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
+    return `${quickActionBtn(m,row,canWrite)}<button class="btn small" data-view="${esc(row.id)}">${m==='contacts'?`${svgIcon('user',13)} โปรไฟล์ 360°`:(m==='donations'?'ดู':'ดูข้อมูล')}</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
   }
   async function updateQuickStatus(module,id,field,value,el=null){
     if(el)el.disabled=true;
@@ -1593,7 +1673,7 @@
     if(m==='stock_lots'||m==='inventory_moves')await optionNames('campaigns').catch(()=>({}));
     const canWrite=roleAllows(m,true)&&!schema.readonly;
     const allowDelete=canDeleteModule(m);
-    const actions=(m==='contacts'&&canWrite?btn('📥 นำเข้าข้อมูล (Import)','import-contacts')+' ':'')+((m==='hadeeya'||m==='stock_lots')&&roleAllows('hadeeya',true)?btn('📥 นำเข้า Hadeeya V2','import-hadeeya')+' ':'')+(m==='inventory_moves'&&roleAllows('inventory_moves',true)?btn('＋ รับเข้า / ปรับสต็อก','new-move','primary'):'')+(canWrite?btn(m==='tasks'?'＋ เพิ่มงานติดตาม':'＋ เพิ่มข้อมูล','new','primary'):'');
+    const actions=(m==='contacts'&&canWrite?btn(`${svgIcon('upload',14)} นำเข้าข้อมูล (Import)`,'import-contacts')+' ':'')+((m==='hadeeya'||m==='stock_lots')&&roleAllows('hadeeya',true)?btn(`${svgIcon('upload',14)} นำเข้า Hadeeya V2`,'import-hadeeya')+' ':'')+(m==='inventory_moves'&&roleAllows('inventory_moves',true)?btn('＋ รับเข้า / ปรับสต็อก','new-move','primary'):'')+(canWrite?btn(m==='tasks'?'＋ เพิ่มงานติดตาม':'＋ เพิ่มข้อมูล','new','primary'):'');
     let filter='';if(statusFilterKey&&schema.fields[statusFilterKey]?.options)filter=`<select class="filter-select" id="status-filter" aria-label="กรองสถานะ"><option value="">${m==='inventory_moves'?'ทุกประเภท':'ทุกสถานะ'}</option>${Object.entries(schema.fields[statusFilterKey].options).map(([k,v])=>`<option value="${esc(k)}" ${state.status===k?'selected':''}>${esc(v)}</option>`).join('')}</select>`;
     if(m==='stock_lots'||m==='inventory_moves'){
       const campEntries=Object.entries(state.options.campaigns||{});
@@ -1602,23 +1682,23 @@
     const columns=m==='tasks'?['cc_donor','cc_detail','cc_status']:(schema.columns||['id','created_at']);
     const qc=r.queue_counts||{};
     const taskTabs=[
-      ['open_all','📞 ต้องโทร',qc.open_all??0,''],
-      ['out_of_stock','📦 ของหมดสต็อก',qc.out_of_stock??0,(qc.out_of_stock>0?'danger':'')],
-      ['returned','📦 พัสดุตีกลับ',qc.returned??0,(qc.returned>0?'danger':'')],
-      ['retry','🔄 โทรซ้ำ / นัดโทรกลับ',qc.retry??0,''],
-      ['wrong_number','⚠️ เบอร์ผิด',qc.wrong_number??0,(qc.wrong_number>0?'danger':'')],
-      ['done','✓ โทรเสร็จแล้ว',qc.done??0,'']
+      ['open_all','phone','ต้องโทร',qc.open_all??0,''],
+      ['out_of_stock','package','ของหมดสต็อก',qc.out_of_stock??0,(qc.out_of_stock>0?'danger':'')],
+      ['returned','package','พัสดุตีกลับ',qc.returned??0,(qc.returned>0?'danger':'')],
+      ['retry','refresh','โทรซ้ำ / นัดโทรกลับ',qc.retry??0,''],
+      ['wrong_number','alert','เบอร์ผิด',qc.wrong_number??0,(qc.wrong_number>0?'danger':'')],
+      ['done','check','โทรเสร็จแล้ว',qc.done??0,'']
     ];
     const taskQueueBar=(m==='tasks')?`<div class="cc-top-bar">
       <div class="cc-queue-tabs" role="tablist" aria-label="คิวงาน Call Center">
-        ${taskTabs.map(([key,lbl,cnt,cntCls])=>`<button type="button" class="cc-queue-tab ${state.taskQueue===key?'active':''}" data-cc-queue="${key}">${esc(lbl)} <span class="cc-queue-count ${cntCls}">${num(cnt)}</span></button>`).join('')}
+        ${taskTabs.map(([key,ico,lbl,cnt,cntCls])=>`<button type="button" class="cc-queue-tab ${state.taskQueue===key?'active':''}" data-cc-queue="${key}">${svgIcon(ico,14)} ${esc(lbl)} <span class="cc-queue-count ${cntCls}">${num(cnt)}</span></button>`).join('')}
       </div>
       <div class="cc-search-wrap">
         <input id="search-records" class="search-input" type="search" value="${esc(state.q)}" placeholder="ค้นหาชื่อ หรือ เบอร์โทรผู้บริจาค…" aria-label="ค้นหา">
       </div>
     </div>`:'';
     const donationSummaryStrip=(m==='donations')?`<div class="filter-summary-strip">
-      <div><strong>📊 สรุปยอดบริจาคตามตัวกรองปัจจุบัน</strong> <span class="muted">(${state.dateFrom||state.dateTo?`วันที่ ${esc(state.dateFrom||'เริ่มต้น')} ถึง ${esc(state.dateTo||'ปัจจุบัน')}`:'ทุกช่วงเวลา'})</span></div>
+      <div><strong>สรุปยอดบริจาคตามตัวกรองปัจจุบัน</strong> <span class="muted">(${state.dateFrom||state.dateTo?`วันที่ ${esc(state.dateFrom||'เริ่มต้น')} ถึง ${esc(state.dateTo||'ปัจจุบัน')}`:'ทุกช่วงเวลา'})</span></div>
       <div class="filter-summary-metrics">
         <span>จำนวนรายการ: <strong>${num(r.total)}</strong> รายการ</span>
         <span>ยอดบริจาครวมทั้งหมด: <strong>${money(r.sum_total_satang||r.sum_confirmed_satang||0)}</strong></span>
@@ -1626,14 +1706,14 @@
     </div>`:'';
     const shipmentBatchBar=(m==='shipments')?`<div class="shipment-batch-bar">
       <div class="batch-bar-left">
-        <span class="batch-title">📦 <strong>จัดการพัสดุเป็นชุด:</strong></span>
+        <span class="batch-title">${svgIcon('package',15)} <strong>จัดการพัสดุเป็นชุด:</strong></span>
         <span class="pill" id="batch-select-label">เลือกแล้ว 0 รายการ</span>
-        <button type="button" class="btn small" id="btn-select-preparing" title="เลือกเฉพาะรายการค้างส่งในหน้านี้">⚡ เลือกรายการค้างส่งในหน้านี้</button>
+        <button type="button" class="btn small" id="btn-select-preparing" title="เลือกเฉพาะรายการค้างส่งในหน้านี้">${svgIcon('zap',13)} เลือกรายการค้างส่งในหน้านี้</button>
         <button type="button" class="btn small ghost" id="btn-clear-selection">ล้างที่เลือก</button>
       </div>
       <div class="batch-bar-right">
-        <button type="button" class="btn primary btn-batch-print" id="btn-batch-print" disabled title="เลือกรายการจากตารางแล้วสั่งพิมพ์พร้อมกัน">🖨 พิมพ์ใบปะหน้าชุดที่เลือก (<span id="batch-count-num">0</span>)</button>
-        <button type="button" class="btn" id="btn-print-all-preparing" title="ดึงรายการที่สถานะ 'เตรียมจัดส่ง' ทั้งหมดในระบบมาพิมพ์ทันที">🏷 พิมพ์รายการค้างส่งทั้งหมดในระบบ</button>
+        <button type="button" class="btn primary btn-batch-print" id="btn-batch-print" disabled title="เลือกรายการจากตารางแล้วสั่งพิมพ์พร้อมกัน">${svgIcon('printer',14)} พิมพ์ใบปะหน้าชุดที่เลือก (<span id="batch-count-num">0</span>)</button>
+        <button type="button" class="btn" id="btn-print-all-preparing" title="ดึงรายการที่สถานะ 'เตรียมจัดส่ง' ทั้งหมดในระบบมาพิมพ์ทันที">${svgIcon('tag',14)} พิมพ์รายการค้างส่งทั้งหมดในระบบ</button>
       </div>
     </div>`:'';
     const rs=r.report_summary||null;
@@ -1665,7 +1745,7 @@
       movesSummaryStrip+
       shipmentBatchBar+
       toolbarHtml+
-      `<section class="panel table-panel"><div class="table-header"><div><h3>${m==='tasks'?'คิวรายชื่อผู้บริจาค':(m==='inventory_moves'?'ประวัติรับเข้า Lot ทั้งหมด':'รายการทั้งหมด')}</h3><p>พบ ${num(r.total)} รายการ</p></div><span class="pill">หน้า ${num(r.page)} / ${num(r.pages)}</span></div><div class="table-wrap"><table class="${m==='donations'?'donations-table':(m==='tasks'?'tasks-table':(m==='contacts'?'contacts-table':''))}"><thead><tr>${m==='shipments'?`<th class="cell-check"><input type="checkbox" id="chk-all-shipments" class="chk-header" title="เลือกทั้งหมดในหน้านี้" aria-label="เลือกทั้งหมด"></th>`:''}${columns.map(col=>{const donHdr=m==='donations'?{contact_phone:'เบอร์โทร / ผู้บริจาค',campaign_id:'โครงการ',amount_satang:'ยอดบริจาค / วันที่',hadeeya_id:'รายการฮาดียะห์',hadeeya_status:'สถานะ'}[col]:(m==='tasks'?{cc_donor:'ผู้บริจาค / เบอร์โทร',cc_detail:'ยอดบริจาค & สิ่งที่ต้องถาม',cc_status:'สถานะ'}[col]:(m==='contacts'?{legacy_id:'รหัสสมาชิก',name:'ชื่อ-นามสกุล',phone:'เบอร์โทรศัพท์',province:'จังหวัด',address:'ที่อยู่จัดส่ง'}[col]:(m==='campaigns'?{linked_hadeeya_count:'จำนวนฮาดียะห์ที่ผูกไว้'}[col]:(m==='stock_lots'?{received_qty:'รับเข้า',used_qty:'ใช้ไป',quantity:'คงเหลือในคลัง (ชิ้น)'}[col]:null))));return `<th>${esc(donHdr||schema.fields[col]?.label||({created_at:'วันที่สร้าง',updated_at:'อัปเดต',contact_phone:'เบอร์โทรศัพท์'}[col]||col))}</th>`;}).join('')}<th>จัดการ</th></tr></thead><tbody>${r.items.length?r.items.map(row=>`<tr class="${m==='tasks'&&canWrite?'cc-clickable-row':''}" ${m==='tasks'&&canWrite?`data-cc-row="${esc(row.id)}"`:''}>${m==='shipments'?`<td class="cell-check"><input type="checkbox" class="chk-ship-row" data-id="${esc(row.id)}" data-status="${esc(row.status||'')}" aria-label="เลือกรายการ ${esc(row.id)}"></td>`:''}${columns.map((col,i)=>`<td class="${i===0?'cell-primary':''}">${humanValue(col,row[col],schema.fields[col],row,m,canWrite)}</td>`).join('')}<td><div class="table-actions">${rowActionButtons(m,row,canWrite,allowDelete)}</div></td></tr>`).join(''):`<tr><td colspan="${columns.length+1+(m==='shipments'?1:0)}"><div class="empty"><div class="empty-icon">${m==='tasks'?'✓':'☷'}</div><h3>${m==='tasks'?'ไม่มีสายค้างในคิวนี้':'ไม่พบข้อมูล'}</h3><p>${m==='tasks'?'ผู้บริจาคในหมวดนี้ได้รับการติดต่อครบเรียบร้อยแล้ว':'ลองค้นหาด้วยคำอื่น ปรับช่วงวันที่ หรือเพิ่มรายการใหม่'}</p></div></td></tr>`}</tbody></table></div><div class="table-footer"><span>${r.total?`แสดง ${(r.page-1)*20+1}–${Math.min(r.total,r.page*20)} จาก ${num(r.total)}`:'ไม่มีรายการ'}</span><div class="pagination"><button id="prev-page" class="btn small" ${r.page<=1?'disabled':''}>ก่อนหน้า</button><button id="next-page" class="btn small" ${r.page>=r.pages?'disabled':''}>ถัดไป</button></div></div></section>`;
+      `<section class="panel table-panel"><div class="table-header"><div><h3>${m==='tasks'?'คิวรายชื่อผู้บริจาค':(m==='inventory_moves'?'ประวัติรับเข้า Lot ทั้งหมด':'รายการทั้งหมด')}</h3><p>พบ ${num(r.total)} รายการ</p></div><span class="pill">หน้า ${num(r.page)} / ${num(r.pages)}</span></div><div class="table-wrap"><table class="${m==='donations'?'donations-table':(m==='tasks'?'tasks-table':(m==='contacts'?'contacts-table':(m==='shipments'?'shipments-table':'')))}"><thead><tr>${m==='shipments'?`<th class="cell-check"><input type="checkbox" id="chk-all-shipments" class="chk-header" title="เลือกทั้งหมดในหน้านี้" aria-label="เลือกทั้งหมด"></th>`:''}${columns.map(col=>{const donHdr=m==='donations'?{contact_phone:'เบอร์โทร / ผู้บริจาค',campaign_id:'โครงการ',amount_satang:'ยอดบริจาค / วันที่',hadeeya_id:'รายการฮาดียะห์',hadeeya_status:'สถานะ'}[col]:(m==='tasks'?{cc_donor:'ผู้บริจาค / เบอร์โทร',cc_detail:'ยอดบริจาค & สิ่งที่ต้องถาม',cc_status:'สถานะ'}[col]:(m==='contacts'?{legacy_id:'รหัสสมาชิก',name:'ชื่อ-นามสกุล',phone:'เบอร์โทรศัพท์',province:'จังหวัด',address:'ที่อยู่จัดส่ง'}[col]:(m==='shipments'?{donation_id:'ผู้รับ / เบอร์โทร',hadeeya_id:'ฮาดียะห์ / ล็อต',tracking_no:'เลขพัสดุ / วันที่ส่ง',status:'สถานะ'}[col]:(m==='campaigns'?{linked_hadeeya_count:'จำนวนฮาดียะห์ที่ผูกไว้'}[col]:(m==='stock_lots'?{received_qty:'รับเข้า',used_qty:'ใช้ไป',quantity:'คงเหลือในคลัง (ชิ้น)'}[col]:null)))));return `<th>${esc(donHdr||schema.fields[col]?.label||({created_at:'วันที่สร้าง',updated_at:'อัปเดต',contact_phone:'เบอร์โทรศัพท์'}[col]||col))}</th>`;}).join('')}<th>จัดการ</th></tr></thead><tbody>${r.items.length?r.items.map(row=>`<tr class="${m==='tasks'&&canWrite?'cc-clickable-row':''}" ${m==='tasks'&&canWrite?`data-cc-row="${esc(row.id)}"`:''}>${m==='shipments'?`<td class="cell-check"><input type="checkbox" class="chk-ship-row" data-id="${esc(row.id)}" data-status="${esc(row.status||'')}" aria-label="เลือกรายการ ${esc(row.id)}"></td>`:''}${columns.map((col,i)=>`<td class="${i===0?'cell-primary':''}">${humanValue(col,row[col],schema.fields[col],row,m,canWrite)}</td>`).join('')}<td><div class="table-actions">${rowActionButtons(m,row,canWrite,allowDelete)}</div></td></tr>`).join(''):`<tr><td colspan="${columns.length+1+(m==='shipments'?1:0)}"><div class="empty"><div class="empty-icon">${m==='tasks'?'✓':'☷'}</div><h3>${m==='tasks'?'ไม่มีสายค้างในคิวนี้':'ไม่พบข้อมูล'}</h3><p>${m==='tasks'?'ผู้บริจาคในหมวดนี้ได้รับการติดต่อครบเรียบร้อยแล้ว':'ลองค้นหาด้วยคำอื่น ปรับช่วงวันที่ หรือเพิ่มรายการใหม่'}</p></div></td></tr>`}</tbody></table></div><div class="table-footer"><span>${r.total?`แสดง ${(r.page-1)*20+1}–${Math.min(r.total,r.page*20)} จาก ${num(r.total)}`:'ไม่มีรายการ'}</span><div class="pagination"><button id="prev-page" class="btn small" ${r.page<=1?'disabled':''}>ก่อนหน้า</button><button id="next-page" class="btn small" ${r.page>=r.pages?'disabled':''}>ถัดไป</button></div></div></section>`;
     if(showDateFilter)wireDateFilterBar();
     $('[data-action="new"]')?.addEventListener('click',()=>openForm(m));
     $('[data-action="new-move"]')?.addEventListener('click',()=>openMovement());
@@ -1842,10 +1922,10 @@
 
       const donSummaryHtml=donation
         ? `<strong>${money(donation.amount_satang||0)}</strong>${ctx.campaign_name?`<span>· ${esc(ctx.campaign_name)}</span>`:''}${contactDonations.length>1?`<select id="cc-donation-select" title="สลับยอดบริจาค">${contactDonations.map(d=>`<option value="${esc(d.id)}" ${d.id===donation.id?'selected':''}>${money(d.amount_satang)} (${esc(dateDisplay(d.donated_at))})</option>`).join('')}</select>`:''}`
-        : `<span>${esc(task.title||'อัปเดตข้อมูลสมาชิก')}</span>`;
+        : `<span>${esc(stripLeadEmoji(task.title||'อัปเดตข้อมูลสมาชิก'))}</span>`;
 
       const returnAlertHtml=isReturnedCase
-        ? `<div class="cc-return-alert"><strong>📦 พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</strong>${existingShip?.tracking_no?` · เลขพัสดุเดิม <strong>${esc(existingShip.tracking_no)}</strong>`:''}<br>กรุณาตรวจสอบและแก้ไขที่อยู่จัดส่งด้านล่าง เมื่อกดบันทึก ระบบจะปรับใบจัดส่งเดิมกลับเป็น <em>เตรียมจัดส่ง</em> เพื่อส่งใหม่อัตโนมัติ</div>`
+        ? `<div class="cc-return-alert"><strong>${svgIcon('package',14)} พัสดุตีกลับ (ต้องโทรขอที่อยู่จัดส่งใหม่)</strong>${existingShip?.tracking_no?` · เลขพัสดุเดิม <strong>${esc(existingShip.tracking_no)}</strong>`:''}<br>กรุณาตรวจสอบและแก้ไขที่อยู่จัดส่งด้านล่าง เมื่อกดบันทึก ระบบจะปรับใบจัดส่งเดิมกลับเป็น <em>เตรียมจัดส่ง</em> เพื่อส่งใหม่อัตโนมัติ</div>`
         : '';
 
       const hadStockMap={};
@@ -1870,21 +1950,21 @@
             <div class="cc-hero-info">
               <div class="cc-hero-name-row">
                 <h4 id="cc-hero-name">${esc(cName||'ผู้บริจาค')}</h4>
-                ${isWrongNumCase?`<span class="pill red">⚠️ เบอร์ผิด</span>`:''}
+                ${isWrongNumCase?`<span class="pill red">${svgIcon('alert',12)} เบอร์ผิด</span>`:''}
               </div>
               <div class="cc-hero-meta">${donSummaryHtml}</div>
             </div>
           </div>
           <div class="cc-hero-actions">
-            ${cPhone?`<a class="cc-call-hero" id="cc-hero-tel" href="tel:${esc(cPhone)}">📞 ${esc(cPhone)}</a>`:`<span class="cc-tag warn">ไม่มีเบอร์โทร</span>`}
-            ${contact?`<button type="button" class="btn small cc-edit-toggle" id="btn-cc-edit-recipient" title="แก้ไขชื่อ เบอร์โทร หรือจังหวัดผู้รับ">✎ แก้ชื่อ/เบอร์</button>`:''}
+            ${cPhone?`<a class="cc-call-hero" id="cc-hero-tel" href="tel:${esc(cPhone)}">${svgIcon('phone',15)} ${esc(cPhone)}</a>`:`<span class="cc-tag warn">ไม่มีเบอร์โทร</span>`}
+            ${contact?`<button type="button" class="btn small cc-edit-toggle" id="btn-cc-edit-recipient" title="แก้ไขชื่อ เบอร์โทร หรือจังหวัดผู้รับ">${svgIcon('edit',13)} แก้ชื่อ/เบอร์</button>`:''}
           </div>
         </div>
         ${returnAlertHtml}${oosAlertHtml}
 
         ${contact?`<div id="cc-recipient-extra" class="cc-recipient-drawer ${isWrongNumCase?'':'hidden'}">
           <div class="cc-recipient-drawer-head">
-            <span>✎ แก้ไขข้อมูลผู้รับ</span>
+            <span>${svgIcon('edit',13)} แก้ไขข้อมูลผู้รับ</span>
             <small class="muted">อัปเดตลงทะเบียนสมาชิกอัตโนมัติเมื่อบันทึก</small>
           </div>
           <div class="cc-inline-fields">
@@ -1906,20 +1986,20 @@
         <div class="cc-quick-miss-bar">
           <span class="cc-quick-miss-label">ยังไม่ได้คุยสาย?</span>
           <div class="cc-quick-miss-btns">
-            <button type="button" class="btn small cc-btn-retry" id="btn-cc-no-answer">📵 ไม่รับสาย</button>
-            <button type="button" class="btn small cc-btn-callback" id="btn-cc-toggle-callback">📅 นัดโทรกลับ</button>
-            <button type="button" class="btn small cc-btn-wrong" id="btn-cc-wrong-num">⚠️ เบอร์ผิด</button>
+            <button type="button" class="btn small cc-btn-retry" id="btn-cc-no-answer">${svgIcon('phoneOff',13)} ไม่รับสาย</button>
+            <button type="button" class="btn small cc-btn-callback" id="btn-cc-toggle-callback">${svgIcon('calendar',13)} นัดโทรกลับ</button>
+            <button type="button" class="btn small cc-btn-wrong" id="btn-cc-wrong-num">${svgIcon('alert',13)} เบอร์ผิด</button>
           </div>
         </div>
 
         <div id="cc-callback-drawer" class="cc-callback-drawer hidden">
           <div class="cc-callback-left">
-            <span>📅 วันนัดโทรกลับ:</span>
+            <span>${svgIcon('calendar',13)} วันนัดโทรกลับ:</span>
             <input type="date" id="cc-callback-date" value="${esc(defaultCallbackDate)}" min="${esc(todayIso)}">
             <button type="button" class="btn small" data-cb-offset="1">พรุ่งนี้</button>
             <button type="button" class="btn small" data-cb-offset="3">+3 วัน</button>
           </div>
-          <button type="button" class="btn small primary" id="btn-cc-confirm-callback">✓ บันทึกวันนัด</button>
+          <button type="button" class="btn small primary" id="btn-cc-confirm-callback">${svgIcon('check',13)} บันทึกวันนัด</button>
         </div>
 
         <form id="cc-resolve-form" novalidate>
@@ -1931,12 +2011,12 @@
               <div class="cc-choice-grid" role="radiogroup" aria-label="การรับฮาดียะห์">
                 <button type="button" class="cc-choice-btn" data-hchoice="receive">
                   <span class="cc-choice-check">✓</span>
-                  <strong>🎁 รับฮาดียะห์</strong>
+                  <strong>${svgIcon('gift',15)} รับฮาดียะห์</strong>
                   <small>จัดส่งทางพัสดุ</small>
                 </button>
                 <button type="button" class="cc-choice-btn" data-hchoice="none">
                   <span class="cc-choice-check">✓</span>
-                  <strong>✕ ไม่รับฮาดียะห์</strong>
+                  <strong>${svgIcon('x',15)} ไม่รับฮาดียะห์</strong>
                   <small>บริจาคอย่างเดียว</small>
                 </button>
               </div>
@@ -1960,24 +2040,24 @@
             <div id="cc-address-box" class="cc-section-card ${contact?'':'hidden'}">
               <div class="cc-addr-head">
                 <span class="cc-step-title"><i class="cc-step-num">${donation?'2':'1'}</i> ${isReturnedCase?'ที่อยู่จัดส่งใหม่ (แก้ไขที่อยู่เดิมที่ตีกลับ)':'ที่อยู่จัดส่งพัสดุ'} <span class="req-star" id="cc-addr-req">*</span></span>
-                <span id="cc-prov-badge" class="cc-tag ${cProvince?'ok':'muted'}">${cProvince?`📍 จ.${esc(cProvince)}`:'พิมพ์จังหวัดในที่อยู่ได้เลย'}</span>
+                <span id="cc-prov-badge" class="cc-tag ${cProvince?'ok':'muted'}">${cProvince?`${svgIcon('pin',12)} จ.${esc(cProvince)}`:'พิมพ์จังหวัดในที่อยู่ได้เลย'}</span>
               </div>
               <textarea id="cc-con-address" class="cc-addr-input" rows="2" placeholder="วางหรือพิมพ์ที่อยู่จัดส่ง (บ้านเลขที่ หมู่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์)…">${esc(cAddress)}</textarea>
             </div>
 
             <div class="cc-note-wrap">
-              <input type="text" id="cc-task-note" value="${esc(taskNote)}" placeholder="💬 หมายเหตุการโทรเพิ่มเติม เช่น ส่งช่วงเช้า / ฝากป้อมยาม (เว้นว่างได้)…">
+              <input type="text" id="cc-task-note" value="${esc(taskNote)}" placeholder="หมายเหตุการโทรเพิ่มเติม เช่น ส่งช่วงเช้า / ฝากป้อมยาม (เว้นว่างได้)…">
             </div>
           </div>
 
           <div class="cc-submit-area">
-            <button type="submit" class="btn primary cc-btn-complete" id="btn-cc-complete">✓ ${isReturnedCase?'บันทึกที่อยู่ใหม่และส่งพัสดุซ้ำ':'บันทึกข้อมูลและปิดงาน'}</button>
+            <button type="submit" class="btn primary cc-btn-complete" id="btn-cc-complete">${svgIcon('check',15)} ${isReturnedCase?'บันทึกที่อยู่ใหม่และส่งพัสดุซ้ำ':'บันทึกข้อมูลและปิดงาน'}</button>
             <div class="cc-auto-summary" id="cc-auto-summary"></div>
           </div>
         </form>
       `;
 
-      modal('📞 บันทึกผลการโทรผู้บริจาค',html,false);
+      modal('บันทึกผลการโทรผู้บริจาค',html,false);
 
       const modalRootEl=$('#modal-body');
       const formEl=$('#cc-resolve-form');
@@ -2005,7 +2085,7 @@
       const updateProvBadge=()=>{
         const p=provEl?.value.trim()||'';
         if(provBadgeEl){
-          provBadgeEl.textContent=p?`📍 จ.${p}`:'พิมพ์จังหวัดในที่อยู่ได้เลย';
+          provBadgeEl.innerHTML=p?`${svgIcon('pin',12)} จ.${esc(p)}`:'พิมพ์จังหวัดในที่อยู่ได้เลย';
           provBadgeEl.className=`cc-tag ${p?'ok':'muted'}`;
         }
       };
@@ -2054,7 +2134,7 @@
         const heroTel=$('#cc-hero-tel');
         if(heroTel && phoneEl.value.trim()){
           heroTel.href='tel:'+phoneEl.value.trim();
-          heroTel.textContent='📞 '+phoneEl.value.trim();
+          heroTel.innerHTML=`${svgIcon('phone',15)} ${esc(phoneEl.value.trim())}`;
         }
       });
       phoneEl?.addEventListener('blur',()=>{phoneEl.value=formatThaiPhone(phoneEl.value);});

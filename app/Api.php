@@ -1232,9 +1232,14 @@ final class Api {
         if($campaignId==='')$campaignId='all';
         $scope=($_GET['scope']??'all')==='today'?'today':'all';
         $todayLocal=date('Y-m-d');
+        $rev=$this->store->cacheVersion().'|'.$todayLocal;
+        $sinceRev=trim((string)($_GET['since_rev']??''));
+        if($sinceRev!=='' && $sinceRev===$rev){
+            crm_json(['unchanged'=>true,'rev'=>$rev,'server_time'=>date('H:i:s')]);
+        }
 
         $cacheKey='wallboard-v3-'.$campaignId.'-'.$scope.'-'.$todayLocal;
-        $payload=$this->store->cached($cacheKey,5,function() use ($campaignId,$scope,$todayLocal){
+        $payload=$this->store->cached($cacheKey,30,function() use ($campaignId,$scope,$todayLocal){
             $contactProvinces=[];
             foreach($this->store->summaries('contacts') as $con){
                 $cidKey=(string)($con['id']??'');
@@ -1402,6 +1407,7 @@ final class Api {
             ];
         });
 
+        $payload['rev']=$rev;
         $payload['server_time']=date('H:i:s');
         crm_json($payload);
     }

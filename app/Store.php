@@ -500,6 +500,14 @@ final class Store
     }
 
     /**
+     * Expose current cache revision token for lightweight real-time polling.
+     */
+    public function cacheVersion(): string
+    {
+        return $this->getCacheVersion();
+    }
+
+    /**
      * Get global cache invalidation version token.
      */
     private function getCacheVersion(): string
