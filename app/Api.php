@@ -1778,7 +1778,7 @@ final class Api {
 
             $trackingNo = trim((string)($shipment['tracking_no'] ?? ''));
             $barcodeText = $trackingNo !== '' ? $trackingNo : (!empty($donation['barcode']) ? $donation['barcode'] : strtoupper(substr($shipId, 0, 14)));
-            $barcodeSvg = Barcode::code128Svg($barcodeText, 44, 1.5, true);
+            $barcodeSvg = Barcode::code128Svg($barcodeText, 44, 1.5, false);
 
             $donationBarcode = !empty($donation['barcode']) ? $donation['barcode'] : (!empty($shipment['donation_id']) ? substr((string)$shipment['donation_id'], 0, 12) : '');
 

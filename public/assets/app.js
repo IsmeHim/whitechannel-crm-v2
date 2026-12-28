@@ -3909,7 +3909,12 @@
       const labels=data.labels;
       const today=fmtIsoDate(new Date());
 
-      const wcLogoSvg=`<svg viewBox="0 0 256 256" width="34" height="34" xmlns="http://www.w3.org/2000/svg"><rect width="256" height="256" rx="62" fill="#172a42"/><path d="M46 77l30 103h28l24-60 24 60h28l30-103h-31l-17 65-22-65h-24l-22 65-17-65z" fill="white"/><circle cx="210" cy="184" r="15" fill="#a2bb3b"/></svg>`;
+      const wcLogoSvg=`<svg viewBox="0 0 256 256" width="32" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="256" height="256" rx="56" fill="#0f172a"/><path d="M46 77l30 103h28l24-60 24 60h28l30-103h-31l-17 65-22-65h-24l-22 65-17-65z" fill="#fff"/><circle cx="210" cy="184" r="15" fill="#fff"/></svg>`;
+      const icoTruck=`<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`;
+      const icoPin=`<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+      const icoPhone=`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+      const icoBox=`<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`;
+      const icoNote=`<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
 
       function cleanShippingNote(note){
         if(!note || !note.trim()) return '';
@@ -4014,6 +4019,7 @@
                   const formattedPhone=formatThaiPhone(lbl.recipient.phone||'');
                   const addrHtml=formatShippingRecipientAddress(lbl.recipient.address, lbl.recipient.province);
                   const barcodeText=lbl.tracking_no || lbl.barcode_text || '';
+                  const hasRecipient=Boolean(lbl.recipient.name && lbl.recipient.address && formattedPhone);
                   return `
                     <div class="ship-label">
                       <!-- Header: Brand & Courier -->
@@ -4023,18 +4029,19 @@
                           <div class="ship-brand-text">
                             <span class="ship-brand-title">WHITE CHANNEL</span>
                             <span class="ship-brand-sub">ใบนำส่งพัสดุของที่ระลึก (ฮาดียะห์)</span>
-                            <span class="ship-brand-org">มูลนิธิศรัทธาชนเพื่อการศึกษาและเด็กกำพร้า</span>
+                            <span class="ship-brand-org">${esc(sender.organization||'มูลนิธิศรัทธาชนเพื่อการศึกษาและเด็กกำพร้า')}</span>
                           </div>
                         </div>
                         <div class="ship-head-meta">
-                          <span class="ship-courier-tag">🚚 ${esc(lbl.courier_name||'พัสดุด่วน')}</span>
+                          <span class="ship-courier-tag">${icoTruck}<span>${esc(lbl.courier_name||'พัสดุด่วน')}</span></span>
+                          <span class="ship-print-date">พิมพ์: ${esc(today)}</span>
                         </div>
                       </div>
 
                       <!-- Sender & Internal Reference Bar -->
                       <div class="ship-sender-bar">
                         <div class="ship-sender-info">
-                          <div class="ship-sender-label">ผู้ส่ง (FROM / SENDER)</div>
+                          <div class="ship-sender-label">ผู้ส่ง (FROM)</div>
                           <div class="ship-sender-name">${esc(sender.name||'สถานีโทรทัศน์ไวท์แชนแนล (White Channel)')}</div>
                           <div class="ship-sender-detail">${esc(sender.address||'58 ซ.รามคำแหง 60 แยก 7 แขวงหัวหมาก เขตบางกะปิ กทม. 10240')} · โทร. ${esc(sender.phone||'02-103-6000')}</div>
                         </div>
@@ -4044,32 +4051,34 @@
                         </div>
                       </div>
 
-                      <!-- Recipient Card (High Prominence) -->
+                      <!-- Recipient Card (High Contrast for Thermal & Courier) -->
                       <div class="ship-recipient-card">
                         <div class="ship-to-header">
-                          <span class="ship-to-badge">📍 ผู้รับพัสดุ (TO / RECIPIENT)</span>
-                          <span class="ship-to-subtag">✓ ตรวจสอบผู้รับแล้ว</span>
+                          <span class="ship-to-badge">${icoPin}<span>ผู้รับพัสดุ (TO / RECIPIENT)</span></span>
+                          <span class="ship-to-subtag">${hasRecipient?'✓ ข้อมูลครบถ้วน':'⚠ ตรวจที่อยู่'}</span>
                         </div>
-                        <div class="ship-to-name">${esc(lbl.recipient.name||'ผู้บริจาค (ไม่ระบุนาม)')}</div>
-                        <div class="ship-to-phone-row">
-                          <div class="ship-phone-badge" title="เบอร์โทรผู้รับสำหรับเจ้าหน้าที่ขนส่ง">
-                            <span class="phone-icon">📞</span>
-                            <span class="phone-digits">${esc(formattedPhone || '—')}</span>
+                        <div class="ship-recipient-body">
+                          <div class="ship-to-name">${esc(lbl.recipient.name||'ผู้บริจาค (ไม่ระบุนาม)')}</div>
+                          <div class="ship-to-phone-row">
+                            <div class="ship-phone-badge" title="เบอร์โทรผู้รับสำหรับเจ้าหน้าที่ขนส่ง">
+                              <span class="phone-icon">${icoPhone}</span>
+                              <span class="phone-digits">${esc(formattedPhone || '—')}</span>
+                            </div>
                           </div>
+                          ${addrHtml}
                         </div>
-                        ${addrHtml}
                       </div>
 
                       <!-- Packing Checklist (Warehouse & Picking) -->
                       <div class="ship-checklist-card">
                         <div class="ship-checklist-title">
-                          <span>📦 รายการของที่ระลึกที่ต้องบรรจุ (Packing Checklist)</span>
+                          <span class="ship-checklist-title-text">${icoBox}<span>รายการของที่ระลึกที่ต้องบรรจุ (PACKING LIST)</span></span>
                         </div>
                         <table class="ship-checklist-table">
                           <thead>
                             <tr>
-                              <th class="ship-th-item">รายการของที่ระลึก</th>
-                              <th class="ship-th-lot">รหัส LOT</th>
+                              <th class="ship-th-item">รายการ</th>
+                              <th class="ship-th-lot">LOT</th>
                               <th class="ship-th-loc">ที่เก็บ</th>
                               <th class="ship-th-qty">จำนวน</th>
                             </tr>
@@ -4077,7 +4086,7 @@
                           <tbody>
                             <tr>
                               <td class="ship-td-item">
-                                <div class="ship-item-name">${esc(lbl.item.name)}</div>
+                                <div class="ship-item-name">${String(lbl.item.name||'').split(/\s*·\s*/).map(part=>`<div class="ship-item-line">${esc(part)}</div>`).join('')}</div>
                                 ${lbl.item.sku?`<div class="ship-item-sku">SKU: ${esc(lbl.item.sku)}</div>`:''}
                               </td>
                               <td class="ship-td-lot"><span class="ship-lot-badge">${esc(lbl.item.lot_code||'—')}</span></td>
@@ -4086,12 +4095,17 @@
                             </tr>
                           </tbody>
                         </table>
+                        <div class="ship-verify-row">
+                          <span class="ship-verify-check"><span class="ship-checkbox"></span>ตรวจนับครบแล้ว</span>
+                          <span class="ship-sign-line">ผู้แพ็ค: ________________</span>
+                        </div>
                       </div>
 
                       <!-- Delivery Note (Only genuine notes, no duplicate recipient) -->
                       ${cleanNote?`
                         <div class="ship-custom-note">
-                          <strong>📌 หมายเหตุจัดส่ง:</strong> ${esc(cleanNote)}
+                          <span class="ship-note-icon">${icoNote}</span>
+                          <span><strong>หมายเหตุ:</strong> ${esc(cleanNote)}</span>
                         </div>
                       `:''}
 
@@ -4101,11 +4115,7 @@
                           ${lbl.barcode_svg||''}
                         </div>
                         <div class="ship-tracking-title">
-                          ${lbl.tracking_no?`TRACKING NO: ${esc(lbl.tracking_no)}`:`REF: ${esc(barcodeText)}`}
-                        </div>
-                        <div class="ship-tracking-refs">
-                          <span>รหัสจัดส่ง: <code>${esc(lbl.shipment_id)}</code></span>
-                          ${lbl.donation_barcode?`<span>อ้างอิง: <code>${esc(lbl.donation_barcode)}</code></span>`:''}
+                          ${lbl.tracking_no?`TRACKING: ${esc(lbl.tracking_no)}`:`REF: ${esc(barcodeText)}`}
                         </div>
                       </div>
                     </div>
