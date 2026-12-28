@@ -209,6 +209,7 @@ final class Api {
                 case 'export': $this->export();break;
                 case 'import-contacts': $this->importContacts($method);break;
                 case 'import-hadeeya': $this->importHadeeya($method);break;
+                case 'import-center': $this->importCenter($method);break;
                 case 'campaign-hadeeya': $this->campaignHadeeya($method);break;
                 case 'watch-import': $this->watchImport($method);break;
                 case 'change-password':$this->changePassword($method);break;
@@ -3971,6 +3972,97 @@ final class Api {
         crm_json([
             'ok'=>true,
             'stats'=>$stats,
+        ]);
+    }
+    private function importCenter(string $method): never {
+        $canHad=$this->auth->can('hadeeya','write');
+        $canCon=$this->auth->can('contacts','write');
+        $canShip=$this->auth->can('shipments','write');
+        if(!$canHad && !$canCon && !$canShip){
+            crm_json(['error'=>'ไม่มีสิทธิ์เข้าถึงศูนย์นำเข้าข้อมูล'],403);
+        }
+        $prodDir=ROOT.'/production_data';
+        if($method==='GET'){
+            $counts=[];
+            foreach(['contacts','campaigns','hadeeya','stock_lots','donations','shipments','receivers','categories','inventory_moves'] as $col){
+                $counts[$col]=$this->store->count($col);
+            }
+            $files=[];
+            if(is_dir($prodDir)){
+                foreach(new \FilesystemIterator($prodDir,\FilesystemIterator::SKIP_DOTS) as $fi){
+                    if(!$fi->isFile() || !preg_match('/\.json$/i',$fi->getFilename()))continue;
+                    $nm=$fi->getFilename();
+                    $low=strtolower($nm);
+                    $kind='other';
+                    if(str_contains($low,'campaign_hadeeya'))$kind='campaign_hadeeya';
+                    elseif(str_contains($low,'donate_hadeeya'))$kind='donate_hadeeya';
+                    elseif(str_contains($low,'hadeeya_stock'))$kind='hadeeya_stock';
+                    elseif(str_contains($low,'campaign'))$kind='campaign';
+                    elseif(str_contains($low,'donate'))$kind='donate';
+                    elseif(str_contains($low,'hadeeya'))$kind='hadeeya';
+                    $files[]=[
+                        'name'=>$nm,
+                        'size'=>$fi->getSize(),
+                        'mtime'=>date('Y-m-d H:i:s',$fi->getMTime()),
+                        'kind'=>$kind,
+                    ];
+                }
+                usort($files,fn($a,$b)=>strcmp($a['name'],$b['name']));
+            }
+            crm_json([
+                'ok'=>true,
+                'counts'=>$counts,
+                'production_dir'=>$prodDir,
+                'production_files'=>$files,
+                'permissions'=>['hadeeya'=>$canHad,'contacts'=>$canCon,'shipments'=>$canShip],
+            ]);
+        }
+        if($method!=='POST')crm_json(['error'=>'Method not allowed'],405);
+        if(!$canHad)crm_json(['error'=>'ไม่มีสิทธิ์นำเข้าข้อมูล Hadeeya V2'],403);
+        $body=crm_input();
+        $reqFiles=isset($body['files'])&&is_array($body['files'])?$body['files']:[];
+        $resolved=[];
+        $realProd=realpath($prodDir);
+        if($realProd!==false){
+            foreach($reqFiles as $f){
+                $base=basename((string)$f);
+                if($base==='' || !preg_match('/\.json$/i',$base))continue;
+                $full=realpath($realProd.DIRECTORY_SEPARATOR.$base);
+                if($full!==false && str_starts_with($full,$realProd) && is_file($full)){
+                    $resolved[]=$full;
+                }
+            }
+        }
+        if(!$resolved){
+            crm_json(['error'=>'กรุณาเลือกไฟล์ JSON อย่างน้อย 1 ไฟล์จากโฟลเดอร์ production_data'],422);
+        }
+        $backupFile='';
+        if(!empty($body['backup_first'])){
+            $srcDb=CRM_STORAGE.'/crm.sqlite';
+            $bkDir=CRM_STORAGE.'/backups';
+            if(!is_dir($bkDir))@mkdir($bkDir,0775,true);
+            if(is_file($srcDb)){
+                $bkName='pre-import-'.date('Ymd-His').'.sqlite';
+                if(@copy($srcDb,$bkDir.'/'.$bkName))$backupFile=$bkName;
+            }
+        }
+        @ini_set('memory_limit','2048M');
+        @set_time_limit(600);
+        $t0=microtime(true);
+        $actorId=$this->auth->current()['id'];
+        $stats=Importer::importHadeeyaFiles($this->store,$resolved,$actorId,[
+            'skip_deleted'=>!array_key_exists('skip_deleted',$body) || !empty($body['skip_deleted']),
+            'import_stock'=>!array_key_exists('import_stock',$body) || !empty($body['import_stock']),
+            'reset_stock'=>!array_key_exists('reset_stock',$body) || !empty($body['reset_stock']),
+        ]);
+        $elapsed=round(microtime(true)-$t0,2);
+        $this->store->transact([$this->auditChange('hadeeya','import_center','imported_files_'.count($resolved))]);
+        crm_json([
+            'ok'=>true,
+            'stats'=>$stats,
+            'files_count'=>count($resolved),
+            'elapsed_sec'=>$elapsed,
+            'backup_file'=>$backupFile,
         ]);
     }
     private function watchImport(string $method): never {

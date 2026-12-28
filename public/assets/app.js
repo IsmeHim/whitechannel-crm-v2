@@ -77,9 +77,9 @@
     }).join('');
     return{html,totalSatang,totalCount,count:months.length};
   }
-  const icons = {dashboard:'◫',wallboard:'▣',contacts:'♙',categories:'◇',campaigns:'▦',receivers:'☎',donations:'♥',hadeeya:'◈',stock_lots:'▤',inventory_moves:'⇄',delivery_companies:'▱',shipments:'▰',tasks:'☷',feedback:'☏',announcements:'◉',reports:'▥',users:'♟',audit:'◷',settings:'⚙'};
-  const groups = [ ['ภาพรวม',['dashboard','wallboard','reports']], ['จัดการ CRM',['contacts','campaigns','categories','donations','receivers']], ['คลังและจัดส่ง',['hadeeya','shipments','delivery_companies']], ['ติดตามและสื่อสาร',['tasks','feedback','announcements']], ['ตั้งค่าระบบ',['users','audit','settings']] ];
-  const state={modules:{},roles:{},user:null,module:'dashboard',page:1,q:'',status:'',stockCampaignId:'',taskQueue:'open_all',dateFrom:'',dateTo:'',datePreset:'all',options:{},optionItems:{},table:null};
+  const icons = {dashboard:'◫',wallboard:'▣',contacts:'♙',categories:'◇',campaigns:'▦',receivers:'☎',donations:'♥',hadeeya:'◈',stock_lots:'▤',inventory_moves:'⇄',delivery_companies:'▱',shipments:'▰',tasks:'☷',feedback:'☏',announcements:'◉',reports:'▥',imports:'⇪',users:'♟',audit:'◷',settings:'⚙'};
+  const groups = [ ['ภาพรวม',['dashboard','wallboard','reports']], ['จัดการ CRM',['contacts','campaigns','categories','donations','receivers']], ['คลังและจัดส่ง',['hadeeya','shipments','delivery_companies']], ['ติดตามและสื่อสาร',['tasks','feedback','announcements']], ['ตั้งค่าระบบ',['imports','users','audit','settings']] ];
+  const state={modules:{},roles:{},user:null,module:'dashboard',page:1,q:'',status:'',stockCampaignId:'',importTab:'hadeeya',taskQueue:'open_all',dateFrom:'',dateTo:'',datePreset:'all',options:{},optionItems:{},table:null};
   const thaiProvinces=['กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร','ขอนแก่น','จันทบุรี','ฉะเชิงเทรา','ชลบุรี','ชัยนาท','ชัยภูมิ','ชุมพร','เชียงราย','เชียงใหม่','ตรัง','ตราด','ตาก','นครนายก','นครปฐม','นครพนม','นครราชสีมา','นครศรีธรรมราช','นครสวรรค์','นนทบุรี','นราธิวาส','น่าน','บึงกาฬ','บุรีรัมย์','ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี','พระนครศรีอยุธยา','พะเยา','พังงา','พัทลุง','พิจิตร','พิษณุโลก','เพชรบุรี','เพชรบูรณ์','แพร่','ภูเก็ต','มหาสารคาม','มุกดาหาร','แม่ฮ่องสอน','ยโสธร','ยะลา','ร้อยเอ็ด','ระนอง','ระยอง','ราชบุรี','ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร','สงขลา','สตูล','สมุทรปราการ','สมุทรสงคราม','สมุทรสาคร','สระแก้ว','สระบุรี','สิงห์บุรี','สุโขทัย','สุพรรณบุรี','สุราษฎร์ธานี','สุรินทร์','หนองคาย','หนองบัวลำภู','อ่างทอง','อำนาจเจริญ','อุดรธานี','อุตรดิตถ์','อุทัยธานี','อุบลราชธานี'];
   function detectThaiProvince(text){
     if(!text)return '';
@@ -182,14 +182,14 @@
   }
   const roleAllows=(module,write=false)=>{
     const role=state.user?.role;if(role==='admin')return true;
-    const allow={manager:['dashboard','wallboard','reports','contacts','campaigns','categories','donations','receivers','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','tasks','feedback','announcements'],finance:['dashboard','wallboard','reports','contacts','campaigns','donations','receivers'],callcenter:['dashboard','wallboard','contacts','campaigns','donations','receivers','tasks','feedback'],live:['dashboard','wallboard','contacts','campaigns','donations','receivers','announcements'],warehouse:['dashboard','wallboard','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','donations'],auditor:['dashboard','wallboard','reports','contacts','campaigns','categories','donations','receivers','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','tasks','feedback','announcements','audit'],viewer:['dashboard','wallboard','announcements']};
+    const allow={manager:['dashboard','wallboard','reports','contacts','campaigns','categories','donations','receivers','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','tasks','feedback','announcements','imports'],finance:['dashboard','wallboard','reports','contacts','campaigns','donations','receivers'],callcenter:['dashboard','wallboard','contacts','campaigns','donations','receivers','tasks','feedback'],live:['dashboard','wallboard','contacts','campaigns','donations','receivers','announcements'],warehouse:['dashboard','wallboard','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','donations','imports'],auditor:['dashboard','wallboard','reports','contacts','campaigns','categories','donations','receivers','hadeeya','stock_lots','inventory_moves','shipments','delivery_companies','tasks','feedback','announcements','audit'],viewer:['dashboard','wallboard','announcements']};
     if(module==='settings')return true;
     if(!allow[role]?.includes(module))return false;
     if(write&&['viewer','auditor'].includes(role))return false;
     if(write&&role==='live'&&!['contacts','donations'].includes(module))return false;
     return true;
   };
-  const labelFor=m=>state.modules[m]?.label||({dashboard:'ภาพรวมระบบ',wallboard:'จอสดระดมทุน (LIVE)',reports:'รายงานและสถิติ',users:'ผู้ใช้งานและสิทธิ์',audit:'ประวัติการทำงาน',settings:'ตั้งค่าส่วนตัว'}[m]||m);
+  const labelFor=m=>state.modules[m]?.label||({dashboard:'ภาพรวมระบบ',wallboard:'จอสดระดมทุน (LIVE)',reports:'รายงานและสถิติ',imports:'นำเข้าข้อมูล',users:'ผู้ใช้งานและสิทธิ์',audit:'ประวัติการทำงาน',settings:'ตั้งค่าส่วนตัว'}[m]||m);
   function makeNav(){
     const navActiveMod=['hadeeya','stock_lots','inventory_moves'].includes(state.module)?'hadeeya':state.module;
     $('#nav-main').innerHTML=groups.map(([name,items])=>{
@@ -229,7 +229,7 @@
   async function render(){
     stopWallboardTimers();
     const main=$('#page-content');main.innerHTML='<div class="loading-state">กำลังโหลดข้อมูล…</div>';
-    try{if(state.module==='dashboard')await dashboard();else if(state.module==='wallboard')await wallboardPage();else if(state.module==='reports')await reports();else if(state.module==='users')await usersPage();else if(state.module==='audit')await auditPage();else if(state.module==='settings')await settingsPage();else if(state.modules[state.module])await recordsPage();else navigate('dashboard',true);}
+    try{if(state.module==='dashboard')await dashboard();else if(state.module==='wallboard')await wallboardPage();else if(state.module==='reports')await reports();else if(state.module==='imports')await importsPage();else if(state.module==='users')await usersPage();else if(state.module==='audit')await auditPage();else if(state.module==='settings')await settingsPage();else if(state.modules[state.module])await recordsPage();else navigate('dashboard',true);}
     catch(err){main.innerHTML=`<div class="panel empty"><div class="empty-icon">⚠</div><h3>ไม่สามารถโหลดข้อมูล</h3><p>${esc(err.message)}</p><button class="btn" id="retry-page">ลองอีกครั้ง</button></div>`;$('#retry-page')?.addEventListener('click',render);}
   }
   async function dashboard(){
@@ -1705,7 +1705,8 @@
     if(m==='stock_lots'||m==='inventory_moves')await optionNames('campaigns').catch(()=>({}));
     const canWrite=roleAllows(m,true)&&!schema.readonly;
     const allowDelete=canDeleteModule(m);
-    const actions=(m==='contacts'&&canWrite?btn(`${svgIcon('upload',14)} นำเข้าข้อมูล (Import)`,'import-contacts')+' ':'')+((m==='hadeeya'||m==='stock_lots')&&roleAllows('hadeeya',true)?btn(`${svgIcon('upload',14)} นำเข้า Hadeeya V2`,'import-hadeeya')+' ':'')+(m==='inventory_moves'&&roleAllows('inventory_moves',true)?btn('＋ รับเข้า / ปรับสต็อก','new-move','primary'):'')+(canWrite?btn(m==='tasks'?'＋ เพิ่มงานติดตาม':'＋ เพิ่มข้อมูล','new','primary'):'');
+    const showImportCenterBtn=['campaigns','donations','shipments'].includes(m)&&roleAllows('imports');
+    const actions=(m==='contacts'&&canWrite?btn(`${svgIcon('upload',14)} นำเข้าข้อมูล (Import)`,'import-contacts')+' ':'')+((m==='hadeeya'||m==='stock_lots')&&roleAllows('hadeeya',true)?btn(`${svgIcon('upload',14)} นำเข้า Hadeeya V2`,'import-hadeeya')+' ':'')+(showImportCenterBtn?btn(`${svgIcon('upload',14)} นำเข้าข้อมูล`,'goto-import-center')+' ':'')+(m==='inventory_moves'&&roleAllows('inventory_moves',true)?btn('＋ รับเข้า / ปรับสต็อก','new-move','primary'):'')+(canWrite?btn(m==='tasks'?'＋ เพิ่มงานติดตาม':'＋ เพิ่มข้อมูล','new','primary'):'');
     let filter='';if(statusFilterKey&&schema.fields[statusFilterKey]?.options)filter=`<select class="filter-select" id="status-filter" aria-label="กรองสถานะ"><option value="">${m==='inventory_moves'?'ทุกประเภท':'ทุกสถานะ'}</option>${Object.entries(schema.fields[statusFilterKey].options).map(([k,v])=>`<option value="${esc(k)}" ${state.status===k?'selected':''}>${esc(v)}</option>`).join('')}</select>`;
     if(m==='stock_lots'||m==='inventory_moves'){
       const campEntries=Object.entries(state.options.campaigns||{});
@@ -1795,6 +1796,10 @@
     $('[data-action="new-move"]')?.addEventListener('click',()=>openMovement());
     $('[data-action="import-contacts"]')?.addEventListener('click',()=>openImportContactsModal());
     $('[data-action="import-hadeeya"]')?.addEventListener('click',()=>openImportHadeeyaModal());
+    $('[data-action="goto-import-center"]')?.addEventListener('click',()=>{
+      state.importTab=m==='shipments'?'tracking':'hadeeya';
+      navigate('imports');
+    });
     $('[data-action="export"]')?.addEventListener('click',()=>{
       const u=new URL(location.pathname,location.href);
       u.searchParams.set('api','export');u.searchParams.set('module',m);
@@ -2643,46 +2648,82 @@
   function openImportHadeeyaModal(){
     if(!roleAllows('hadeeya',true)){toast('ไม่มีสิทธิ์นำเข้าข้อมูลฮาดียะห์',true);return;}
     const html=`
-      <form id="hadeeya-import-form" class="stack">
-        <div class="imp-watch-banner">
-          <div>
-            <strong>🎁 นำเข้าข้อมูลจากระบบ Hadeeya V2 (<code>?page=export</code>)</strong>
-            <div class="muted">รองรับไฟล์ JSON จากหน้า Export ของ Hadeeya V2 เช่น <code>hadeeya-v2-grouped-*.json</code>, <code>hadeeya</code>, <code>hadeeya_stock</code> และ <code>campaign</code> (เลือกพร้อมกันหลายไฟล์ได้)</div>
-          </div>
+      <form id="hadeeya-import-form" class="hdy-imp-form">
+        <div class="hdy-dropzone" id="hdy-dropzone" tabindex="0" role="button" aria-label="คลิกเพื่อเลือกไฟล์หรือลากไฟล์ JSON มาวาง">
+          <div class="hdy-drop-icon">${svgIcon('upload',26)}</div>
+          <div class="hdy-drop-title">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์ JSON มาวางที่นี่</div>
+          <div class="hdy-drop-sub">รองรับ <code>campaign</code>, <code>hadeeya</code>, <code>hadeeya_stock</code>, <code>campaign_hadeeya</code>, <code>grouped</code> (เลือกหลายไฟล์พร้อมกันได้ · ไม่เกิน 64 MB)</div>
+          <input type="file" id="hdy-imp-files" accept=".json,application/json" multiple class="hidden">
         </div>
-        <div class="form-grid">
-          <label class="form-field field-full">
-            <span class="field-title">เลือกไฟล์ JSON จาก Hadeeya V2 <span class="req-star">*</span></span>
-            <input type="file" id="hdy-imp-files" accept=".json,application/json" multiple required>
-          </label>
+        <div id="hdy-picked-list" class="hdy-picked-list hidden"></div>
+        <div class="had-row-2">
           <label class="form-field">
-            <span class="field-title">รายการที่ถูกลบในระบบเดิม (status=3)</span>
+            <span class="field-title">รายการที่ถูกลบในระบบเดิม</span>
             <select id="hdy-imp-skip-deleted">
               <option value="1" selected>ข้ามรายการที่ลบแล้ว (แนะนำ)</option>
               <option value="0">นำเข้าทั้งหมด (ตั้งเป็นปิดใช้งาน)</option>
             </select>
           </label>
           <label class="form-field">
-            <span class="field-title">การอัปเดตยอดสต็อกคงเหลือ (stock_lots)</span>
+            <span class="field-title">การอัปเดตยอดสต็อกคงเหลือ</span>
             <select id="hdy-imp-stock-mode">
-              <option value="reset" selected>อัปเดตตามยอดคงเหลือสุทธิปัจจุบัน (รับเข้า - ใช้ไป)</option>
-              <option value="keep">สร้างเฉพาะล็อตใหม่ (คงยอดล็อตเดิมใน CRM ไว้)</option>
-              <option value="none">ไม่นำเข้าสต็อก (เฉพาะรายการสินค้าฮาดียะห์)</option>
+              <option value="reset" selected>อัปเดตตามยอดคงเหลือสุทธิ (รับเข้า - ใช้ไป)</option>
+              <option value="keep">สร้างเฉพาะล็อตใหม่ (คงยอดเดิมไว้)</option>
+              <option value="none">ไม่นำเข้าสต็อก (เฉพาะรายการสินค้า)</option>
             </select>
           </label>
         </div>
-        <p class="secondary-note" id="hdy-imp-status">สำหรับไฟล์ประวัติบริจาคขนาดใหญ่เกิน 64 MB (เช่น <code>donate.json</code>) แนะนำให้รันผ่าน CLI: <code>php scripts/import-hadeeya.php &lt;โฟลเดอร์ไฟล์&gt;</code></p>
+        <div class="hdy-imp-note" id="hdy-imp-status">💡 ไฟล์ขนาดใหญ่เกิน 64 MB (เช่น <code>donate.json</code>) ให้นำไปวางในโฟลเดอร์ <code>production_data/</code> แล้วกดนำเข้าจากหน้า <strong>นำเข้าข้อมูล</strong> ได้เลยโดยไม่ติดลิมิต</div>
         <div class="form-actions">
           <button type="button" class="btn" id="cancel-modal">ยกเลิก</button>
-          <button type="submit" class="btn primary" id="hdy-imp-submit">📥 เริ่มนำเข้าข้อมูล</button>
+          <button type="submit" class="btn primary" id="hdy-imp-submit">${svgIcon('upload',14)} เริ่มนำเข้าข้อมูล</button>
         </div>
       </form>`;
     modal('นำเข้าข้อมูล Hadeeya V2',html);
     $('#cancel-modal').onclick=closeModal;
+    const dropzone=$('#hdy-dropzone');
+    const fileInput=$('#hdy-imp-files');
+    const pickedListEl=$('#hdy-picked-list');
+    let selectedFiles=[];
+    const fmtBytes=b=>b>=1024*1024?`${(b/(1024*1024)).toFixed(1)} MB`:(b>=1024?`${Math.round(b/1024)} KB`:`${b} B`);
+    const renderPicked=()=>{
+      if(!selectedFiles.length){
+        pickedListEl?.classList.add('hidden');
+        if(pickedListEl)pickedListEl.innerHTML='';
+        return;
+      }
+      pickedListEl?.classList.remove('hidden');
+      pickedListEl.innerHTML=selectedFiles.map((f,i)=>`<div class="hdy-picked-chip">
+        <span class="hdy-picked-name">📄 <strong>${esc(f.name)}</strong> <small class="muted">(${esc(fmtBytes(f.size))})</small></span>
+        <button type="button" class="mh-remove-btn" data-hdy-rm="${i}" title="เอาออก">×</button>
+      </div>`).join('');
+      pickedListEl.querySelectorAll('[data-hdy-rm]').forEach(b=>b.addEventListener('click',()=>{
+        selectedFiles.splice(Number(b.dataset.hdyRm),1);
+        renderPicked();
+      }));
+    };
+    const addFiles=fileList=>{
+      const existingNames=new Set(selectedFiles.map(f=>f.name));
+      for(const f of Array.from(fileList||[])){
+        if(!existingNames.has(f.name)){
+          selectedFiles.push(f);
+          existingNames.add(f.name);
+        }
+      }
+      renderPicked();
+    };
+    dropzone?.addEventListener('click',()=>fileInput?.click());
+    dropzone?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput?.click();}});
+    fileInput?.addEventListener('change',()=>{addFiles(fileInput.files);fileInput.value='';});
+    dropzone?.addEventListener('dragover',e=>{e.preventDefault();dropzone.classList.add('is-drag');});
+    dropzone?.addEventListener('dragleave',()=>dropzone.classList.remove('is-drag'));
+    dropzone?.addEventListener('drop',e=>{
+      e.preventDefault();dropzone.classList.remove('is-drag');
+      addFiles(e.dataTransfer?.files);
+    });
     $('#hadeeya-import-form').onsubmit=async e=>{
       e.preventDefault();
-      const fileInput=$('#hdy-imp-files');
-      const files=Array.from(fileInput?.files||[]);
+      const files=selectedFiles.slice();
       if(!files.length){toast('กรุณาเลือกไฟล์ JSON อย่างน้อย 1 ไฟล์',true);return;}
       const btnEl=$('#hdy-imp-submit');
       const statusEl=$('#hdy-imp-status');
@@ -5479,6 +5520,233 @@
       location.href=u.toString();
     });
     box.querySelector('[data-action="new-donation"]')?.addEventListener('click',()=>{navigate('donations');setTimeout(()=>openForm('donations'),100);});
+  }
+  async function importsPage(){
+    if(!roleAllows('imports')){toast('ไม่มีสิทธิ์เข้าถึงศูนย์นำเข้าข้อมูล',true);navigate('dashboard',true);return;}
+    const info=await api('import-center');
+    const counts=info.counts||{};
+    const prodFiles=info.production_files||[];
+    const perms=info.permissions||{};
+    if(!perms[state.importTab]){
+      state.importTab=perms.hadeeya?'hadeeya':(perms.contacts?'contacts':'tracking');
+    }
+    const fmtSize=b=>{
+      const n=Number(b||0);
+      if(n>=1024*1024)return `${(n/(1024*1024)).toFixed(1)} MB`;
+      if(n>=1024)return `${Math.round(n/1024)} KB`;
+      return `${n} B`;
+    };
+    const kindMeta={
+      campaign:{label:'โครงการ',cls:'blue',core:true},
+      hadeeya:{label:'รายการฮาดียะห์',cls:'green',core:true},
+      hadeeya_stock:{label:'สต็อก / ล็อต',cls:'green',core:true},
+      campaign_hadeeya:{label:'ผูกฮาดียะห์-โครงการ',cls:'blue',core:true},
+      donate:{label:'รายการบริจาค',cls:'yellow',core:false},
+      donate_hadeeya:{label:'ฮาดียะห์ต่อใบเสร็จ',cls:'yellow',core:false},
+      other:{label:'ไฟล์ JSON อื่นๆ',cls:'',core:false},
+    };
+    const statsHtml=`<div class="stat-grid ic-stat-grid">
+      <div class="stat-card"><div class="stat-top">สมาชิก / ผู้บริจาค<span class="stat-icon">♙</span></div><div class="stat-num">${num(counts.contacts||0)}</div><div class="stat-sub">ข้อมูลใน SQLite</div></div>
+      <div class="stat-card"><div class="stat-top">โครงการทั้งหมด<span class="stat-icon">▦</span></div><div class="stat-num">${num(counts.campaigns||0)}</div><div class="stat-sub">หมวดหมู่ ${num(counts.categories||0)}</div></div>
+      <div class="stat-card"><div class="stat-top">รายการฮาดียะห์<span class="stat-icon">◈</span></div><div class="stat-num">${num(counts.hadeeya||0)}</div><div class="stat-sub">ล็อตสต็อก ${num(counts.stock_lots||0)}</div></div>
+      <div class="stat-card"><div class="stat-top">รายการบริจาค<span class="stat-icon">♥</span></div><div class="stat-num">${num(counts.donations||0)}</div><div class="stat-sub">จัดส่ง ${num(counts.shipments||0)}</div></div>
+    </div>`;
+
+    const tabsHtml=`<div class="had-hub-tabs" role="tablist" aria-label="หมวดนำเข้าข้อมูล">
+      ${perms.hadeeya?`<button type="button" class="had-hub-tab ${state.importTab==='hadeeya'?'active':''}" data-ic-tab="hadeeya">${svgIcon('gift',14)} ชุดข้อมูล Hadeeya V2 (โครงการ · ฮาดียะห์ · สต็อก · บริจาค)</button>`:''}
+      ${perms.contacts?`<button type="button" class="had-hub-tab ${state.importTab==='contacts'?'active':''}" data-ic-tab="contacts">${svgIcon('user',14)} สมาชิก / ผู้บริจาค (CSV · JSON · ZIP)</button>`:''}
+      ${perms.shipments?`<button type="button" class="had-hub-tab ${state.importTab==='tracking'?'active':''}" data-ic-tab="tracking">${svgIcon('truck',14)} เลขพัสดุขนส่ง (Tracking)</button>`:''}
+    </div>`;
+
+    let bodyHtml='';
+    if(state.importTab==='hadeeya'){
+      const filesListHtml=prodFiles.length
+        ? prodFiles.map(f=>{
+            const km=kindMeta[f.kind]||kindMeta.other;
+            const isBig=Number(f.size||0)>20*1024*1024;
+            return `<label class="ic-file-row">
+              <input type="checkbox" class="ic-prod-chk" value="${esc(f.name)}" data-core="${km.core?'1':'0'}" ${km.core?'checked':''}>
+              <div class="ic-file-info">
+                <div class="ic-file-name"><strong>${esc(f.name)}</strong> <span class="pill ${km.cls}">${esc(km.label)}</span>${isBig?' <span class="pill yellow">ไฟล์ใหญ่</span>':''}</div>
+                <small class="muted">ขนาด ${esc(fmtSize(f.size))} · อัปเดต ${esc(f.mtime)}</small>
+              </div>
+            </label>`;
+          }).join('')
+        : `<div class="empty" style="padding:24px"><div class="empty-icon">📂</div><h3>ไม่พบไฟล์ JSON ใน production_data/</h3><p>นำไฟล์ Export จากระบบ Hadeeya V2 มาวางไว้ในโฟลเดอร์ <code>production_data/</code> หรือใช้วิธีอัปโหลดไฟล์ด้านล่าง</p></div>`;
+
+      bodyHtml=`<div class="ic-grid">
+        <section class="panel ic-card">
+          <div class="panel-head">
+            <div>
+              <h3>📦 นำเข้าจากโฟลเดอร์ <code>production_data/</code> ในเครื่องโดยตรง (แนะนำ)</h3>
+              <small>อ่านไฟล์ตรงจากดิสก์ รองรับไฟล์ใหญ่ระดับ 200+ MB ไม่ติดลิมิตอัปโหลดของเบราว์เซอร์</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn small" id="ic-sel-core">เลือกเฉพาะ โครงการ+ฮาดียะห์+สต็อก</button>
+              <button type="button" class="btn small" id="ic-sel-all">เลือกทั้งหมด (รวมบริจาค)</button>
+            </div>
+          </div>
+          <div class="ic-file-list">${filesListHtml}</div>
+          ${prodFiles.length?`<div class="ic-options-row">
+            <label class="ic-opt-chk"><input type="checkbox" id="ic-opt-backup" checked> <span>สำรองฐานข้อมูล (<code>storage/backups/</code>) อัตโนมัติก่อนนำเข้า</span></label>
+            <label class="ic-opt-chk"><input type="checkbox" id="ic-opt-skipdel" checked> <span>ข้ามรายการที่ถูกลบในระบบเก่า</span></label>
+            <label class="ic-opt-chk"><input type="checkbox" id="ic-opt-stock" checked> <span>สร้าง/อัปเดตล็อตสต็อกให้ตรงกับไฟล์</span></label>
+          </div>
+          <div class="ic-actions-bar">
+            <button type="button" class="btn primary" id="ic-run-prod">${svgIcon('upload',14)} เริ่มนำเข้าไฟล์ที่เลือก</button>
+            <span class="muted" id="ic-run-status">พร้อมนำเข้า · แนะนำเลือกเฉพาะโครงการ+ฮาดียะห์+สต็อกก่อน หรือเลือกทั้งหมดก็ได้</span>
+          </div>
+          <div id="ic-run-result" class="ic-result-box hidden"></div>`:''}
+        </section>
+
+        <section class="panel ic-card">
+          <div class="panel-head">
+            <div>
+              <h3>⬆️ อัปโหลดไฟล์ JSON จากเครื่อง (ไม่เกิน 64 MB)</h3>
+              <small>เหมาะสำหรับนำเข้าไฟล์ Export ย่อยๆ เช่น เฉพาะโครงการใหม่ หรืออัปเดตสต็อกรายรอบ</small>
+            </div>
+            <button type="button" class="btn" id="ic-open-had-modal">${svgIcon('upload',14)} เปิดหน้าต่างอัปโหลด Hadeeya V2</button>
+          </div>
+        </section>
+      </div>`;
+    } else if(state.importTab==='contacts'){
+      bodyHtml=`<section class="panel ic-card">
+        <div class="panel-head">
+          <div>
+            <h3>👥 นำเข้ารายชื่อสมาชิก / ผู้บริจาค (CSV · Excel · JSON · ZIP)</h3>
+            <small>รองรับการจับคู่เบอร์โทรและรหัสสมาชิกอัตโนมัติ (ไม่สร้างข้อมูลซ้ำ) พร้อมตรวจจับจังหวัดจากที่อยู่อัตโนมัติ และตั้งโฟลเดอร์นำเข้าอัตโนมัติ (Watch Folder)</small>
+          </div>
+          <button type="button" class="btn primary" id="ic-open-con-modal">${svgIcon('upload',14)} เปิดหน้าต่างนำเข้าสมาชิก</button>
+        </div>
+        <div class="ic-tips-grid">
+          <div class="ic-tip-box"><strong>1. รองรับหลายไฟล์พร้อมกัน</strong><p class="muted">อัปโหลดไฟล์ <code>.csv</code>, <code>.json</code> หรือ <code>.zip</code> ที่มีรายชื่อสมาชิกได้ทันที</p></div>
+          <div class="ic-tip-box"><strong>2. ตรวจสอบก่อนนำเข้าจริง</strong><p class="muted">มีหน้าจอ Preview ตรวจคอลัมน์ชื่อ เบอร์โทร และที่อยู่ก่อนกดยืนยัน</p></div>
+          <div class="ic-tip-box"><strong>3. ป้องกันรายชื่อซ้ำ</strong><p class="muted">เลือกโหมดอัปเดตข้อมูลเดิม (Upsert) หรือข้ามรายชื่อที่มีอยู่แล้วได้</p></div>
+        </div>
+      </section>`;
+    } else if(state.importTab==='tracking'){
+      await optionNames('delivery_companies').catch(()=>({}));
+      const couriers=Object.entries(state.options.delivery_companies||{});
+      const today=fmtIsoDate(new Date());
+      bodyHtml=`<section class="panel ic-card">
+        <div class="panel-head">
+          <div>
+            <h3>🚚 นำเข้าเลขพัสดุขนส่งเป็นชุด (Bulk Tracking Import)</h3>
+            <small>วางรายการ <code>เบอร์โทรหรือรหัสใบจัดส่ง, เลขพัสดุ</code> บรรทัดละ 1 รายการ เพื่ออัปเดตสถานะเป็น <em>จัดส่งแล้ว</em> พร้อมกันทีเดียว</small>
+          </div>
+        </div>
+        <form id="ic-tracking-form" class="stack" style="margin-top:12px">
+          <div class="form-grid">
+            <label class="form-field">
+              <span class="field-title">บริษัทขนส่ง</span>
+              <select name="courier_id"><option value="">— ไม่เปลี่ยน / ตามเดิม —</option>${couriers.map(([id,nm])=>`<option value="${esc(id)}">${esc(nm)}</option>`).join('')}</select>
+            </label>
+            <label class="form-field">
+              <span class="field-title">วันที่ส่งพัสดุ</span>
+              <input type="date" name="sent_at" value="${esc(today)}">
+            </label>
+            <label class="form-field field-full">
+              <span class="field-title">รายการเลขพัสดุ (รูปแบบ: เบอร์โทรหรือชื่อ, เลขพัสดุ บรรทัดละ 1 รายการ)</span>
+              <textarea name="raw_lines" rows="6" placeholder="089-123-4567, EF123456789TH&#10;081-999-8888, TH0123456789A" required></textarea>
+            </label>
+          </div>
+          <div class="ic-actions-bar">
+            <button type="submit" class="btn primary" id="ic-track-submit">${svgIcon('check',14)} อัปเดตเลขพัสดุทั้งหมด</button>
+          </div>
+          <div id="ic-track-result" class="ic-result-box hidden"></div>
+        </form>
+      </section>`;
+    }
+
+    $('#page-content').innerHTML=header('IMPORT CENTER / นำเข้าข้อมูล','ศูนย์นำเข้าข้อมูล','รวมการนำเข้าข้อมูลโครงการ ฮาดียะห์ สต็อก ยอดบริจาค สมาชิก และเลขพัสดุไว้ในที่เดียว')+
+      statsHtml+
+      tabsHtml+
+      bodyHtml;
+
+    document.querySelectorAll('[data-ic-tab]').forEach(b=>b.addEventListener('click',()=>{
+      state.importTab=b.dataset.icTab;
+      render();
+    }));
+
+    $('#ic-sel-core')?.addEventListener('click',()=>{
+      document.querySelectorAll('.ic-prod-chk').forEach(c=>{c.checked=c.dataset.core==='1';});
+    });
+    $('#ic-sel-all')?.addEventListener('click',()=>{
+      document.querySelectorAll('.ic-prod-chk').forEach(c=>{c.checked=true;});
+    });
+    $('#ic-open-had-modal')?.addEventListener('click',()=>openImportHadeeyaModal());
+    $('#ic-open-con-modal')?.addEventListener('click',()=>openImportContactsModal());
+
+    $('#ic-run-prod')?.addEventListener('click',async()=>{
+      const picked=Array.from(document.querySelectorAll('.ic-prod-chk:checked')).map(c=>c.value);
+      if(!picked.length){toast('กรุณาเลือกไฟล์อย่างน้อย 1 ไฟล์',true);return;}
+      const hasDonate=picked.some(f=>f.toLowerCase().includes('donate'));
+      const warnMsg=hasDonate
+        ? `ยืนยันนำเข้า ${picked.length} ไฟล์ (รวมไฟล์ยอดบริจาคขนาดใหญ่ ซึ่งอาจใช้เวลาประมาณ 30-120 วินาที)?`
+        : `ยืนยันนำเข้า ${picked.length} ไฟล์ลงฐานข้อมูล SQLite?`;
+      if(!confirm(warnMsg))return;
+      const runBtn=$('#ic-run-prod');
+      const statusEl=$('#ic-run-status');
+      const resBox=$('#ic-run-result');
+      runBtn.disabled=true;
+      if(statusEl)statusEl.textContent='⏳ กำลังนำเข้าข้อมูล... กรุณาอย่าปิดหน้าต่างนี้';
+      resBox?.classList.add('hidden');
+      try{
+        const res=await api('import-center',{},'POST',{
+          files:picked,
+          backup_first:$('#ic-opt-backup')?.checked!==false,
+          skip_deleted:$('#ic-opt-skipdel')?.checked!==false,
+          import_stock:$('#ic-opt-stock')?.checked!==false,
+          reset_stock:$('#ic-opt-stock')?.checked!==false,
+        });
+        const st=res.stats||{};
+        state.options={};state.optionItems={};state.campaignHadeeyaCache={};
+        if(resBox){
+          resBox.innerHTML=`<strong>✅ นำเข้าข้อมูลสำเร็จใน ${esc(res.elapsed_sec)} วินาที</strong>${res.backup_file?`<div class="muted" style="margin-top:4px">💾 สำรองฐานข้อมูลไว้ที่: <code>storage/backups/${esc(res.backup_file)}</code></div>`:''}
+          <div class="ic-res-grid">
+            <span>โครงการ: <strong>+${num(st.campaigns_created||0)}</strong> (อัปเดต ${num(st.campaigns_updated||0)})</span>
+            <span>ฮาดียะห์: <strong>+${num(st.hadeeya_created||0)}</strong> (อัปเดต ${num(st.hadeeya_updated||0)})</span>
+            <span>ล็อตสต็อก: <strong>+${num(st.stock_lots_created||0)}</strong> (อัปเดต ${num(st.stock_lots_updated||0)})</span>
+            <span>รายการบริจาค: <strong>+${num(st.donations_created||0)}</strong> (อัปเดต ${num(st.donations_updated||0)})</span>
+            <span>สมาชิกเพิ่มใหม่: <strong>+${num(st.contacts_created||0)}</strong></span>
+            <span>ประวัติสต็อก: <strong>${num(st.inventory_moves_upserted||0)}</strong> รายการ</span>
+          </div>`;
+          resBox.classList.remove('hidden');
+        }
+        toast('นำเข้าข้อมูลเรียบร้อย!');
+        if(statusEl)statusEl.textContent='นำเข้าเสร็จสมบูรณ์ · กดรีเฟรชเพื่อดูตัวเลขล่าสุดด้านบน';
+        setTimeout(()=>render(),1600);
+      }catch(err){
+        toast(err.message,true);
+        if(statusEl)statusEl.textContent='❌ เกิดข้อผิดพลาด: '+err.message;
+        runBtn.disabled=false;
+      }
+    });
+
+    $('#ic-tracking-form')?.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const fd=formData(e.target);
+      const lines=String(fd.raw_lines||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      const items=lines.map(line=>{
+        const parts=line.split(/[,\t|]+/).map(x=>x.trim()).filter(Boolean);
+        return {key:parts[0]||'',tracking_no:parts[1]||''};
+      }).filter(x=>x.key && x.tracking_no);
+      if(!items.length){toast('รูปแบบไม่ถูกต้อง กรุณาระบุ รหัส/เบอร์โทร, เลขพัสดุ',true);return;}
+      const btnEl=$('#ic-track-submit');btnEl.disabled=true;
+      try{
+        const res=await api('import-tracking',{},'POST',{courier_id:fd.courier_id||'',sent_at:fd.sent_at||'',items});
+        const rb=$('#ic-track-result');
+        if(rb){
+          rb.innerHTML=`<strong>✅ อัปเดตเลขพัสดุสำเร็จ ${num(res.updated?.length||0)} รายการ</strong>${res.failed?.length?` · ไม่พบ/ผิดพลาด ${num(res.failed.length)} รายการ`:''}`;
+          rb.classList.remove('hidden');
+        }
+        toast(`อัปเดตเลขพัสดุ ${num(res.updated?.length||0)} รายการเรียบร้อย`);
+      }catch(err){
+        toast(err.message,true);
+      }finally{
+        btnEl.disabled=false;
+      }
+    });
   }
   async function usersPage(){const r=await api('users');
     $('#page-content').innerHTML=header('ADMINISTRATION / ACCESS','ผู้ใช้งานและสิทธิ์','จัดการบัญชีผู้ใช้และบทบาทสำหรับแต่ละฝ่าย',btn('＋ เพิ่มผู้ใช้','add-user','primary'))+`<div class="panel"><div class="panel-head"><h3>บัญชีผู้ใช้งาน (${num(r.total)})</h3></div>${r.items.map(u=>`<div class="role-table"><div><strong>${esc(u.name)}</strong><div class="item-small">${esc(u.username)} · ${esc(state.roles[u.role]||u.role)}</div></div><span class="pill ${u.active?'green':'red'}">${u.active?'ใช้งาน':'ปิดใช้งาน'}</span><button class="btn small" data-user="${esc(u.id)}">แก้ไข</button></div>`).join('')}</div>`;
