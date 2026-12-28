@@ -113,7 +113,15 @@ final class Api {
                         $cIds=array_values(array_filter(array_column($r['items'],'contact_id')));
                         $contactsMap=$this->store->summariesByIds('contacts',$cIds);
                     }
-                    $items=array_map(function($x) use ($module,$hadeeyaNames,$contactsMap){
+                    $hadeeyaStockMap=[];
+                    if($module==='hadeeya'){
+                        foreach($this->store->summaries('stock_lots') as $sl){
+                            $shid=(string)($sl['hadeeya_id']??'');
+                            if($shid==='')continue;
+                            $hadeeyaStockMap[$shid]=($hadeeyaStockMap[$shid]??0)+max(0,(int)($sl['quantity']??0));
+                        }
+                    }
+                    $items=array_map(function($x) use ($module,$hadeeyaNames,$contactsMap,$hadeeyaStockMap){
                         if($module==='stock_lots'){
                             $hName=$hadeeyaNames[$x['hadeeya_id']??'']??'';
                             $qty=(int)($x['quantity']??0);
@@ -159,12 +167,14 @@ final class Api {
                             ];
                         }
                         if($module==='hadeeya'){
+                            $hid=(string)($x['id']??'');
                             return [
-                                'id'=>$x['id'],
-                                'name'=>$x['name']??$x['id'],
+                                'id'=>$hid,
+                                'name'=>$x['name']??$hid,
                                 'sku'=>$x['sku']??'',
                                 'unit'=>$x['unit']??'ชิ้น',
                                 'min_donation_satang'=>(int)($x['min_donation_satang']??0),
+                                'stock_qty'=>(int)($hadeeyaStockMap[$hid]??0),
                             ];
                         }
                         if($module==='delivery_companies'){
@@ -403,15 +413,27 @@ final class Api {
                 $hasAddr?"ที่อยู่: {$cAddr}".(!empty($donCon['province'])?" จ.{$donCon['province']}":''):'⚠️ ยังไม่มีที่อยู่จัดส่งในระบบ',
             ]);
             $isNoHadeeya=in_array($hStatus,['no_hadeeya','none'],true) || Schema::isNoHadeeyaName($hName);
-            $oosItems=[];
-            if(!$isNoHadeeya && ($hItemsList || $hId!=='')){
-                $stockMap=$this->buildStockByHadeeya();
-                $hadNameMap=[];
-                foreach($this->store->summaries('hadeeya') as $hm)$hadNameMap[$hm['id']]=$hm;
-                $oosItems=$this->getOutOfStockItems($record,$stockMap,$hadNameMap);
+            $reqHadItems=[];
+            if(!$isNoHadeeya && ($record['status']??'confirmed')!=='cancelled'){
+                if($hItemsList){
+                    $reqHadItems=$hItemsList;
+                } elseif($hId!==''){
+                    $reqHadItems=[['hadeeya_id'=>$hId,'qty'=>$hQty]];
+                }
             }
-            $isOutOfStock=!empty($oosItems);
-            $needCallCenter=!$isNoHadeeya && ((!$hasAddr && !$this->isDonationNoShipping($hStatus)) || $this->isDonationPendingFollowUp($hStatus,$hId,false) || $isOutOfStock);
+            if($reqHadItems){
+                $donPendingLots=[];
+                $donAllocs=$this->deductMultiHadeeyaFifo($reqHadItems,$id,$actorId,$now,'ตัดสต็อกอัตโนมัติจากรายการบริจาค #'.substr($id,0,12),$changes,true,$donPendingLots,(string)($record['campaign_id']??''));
+                $this->flushPendingLots($donPendingLots,$changes);
+                if($donAllocs){
+                    $record['stock_deducted']=true;
+                    $record['deducted_lot_id']=$donAllocs[0]['lot_id'];
+                    $record['deducted_qty']=array_sum(array_column($donAllocs,'qty'));
+                    $record['deducted_allocations']=$donAllocs;
+                }
+            }
+            $isOutOfStock=false;
+            $needCallCenter=!$isNoHadeeya && ((!$hasAddr && !$this->isDonationNoShipping($hStatus)) || $this->isDonationPendingFollowUp($hStatus,$hId,false));
             if($needCallCenter){
                 if($isOutOfStock){
                     $oosNames=implode(', ',array_map(fn($x)=>$x['name']." (เหลือ {$x['stock']}/ต้องการ {$x['need']})",$oosItems));
@@ -484,12 +506,22 @@ final class Api {
             $qty=max(1,(int)($record['quantity']??1));
             $status=(string)($record['status']??'preparing');
             $donForShip=!empty($record['donation_id'])?$this->store->read('donations',(string)$record['donation_id']):null;
+            $alreadyDeductedByDon=!empty($donForShip['stock_deducted']);
+            if($alreadyDeductedByDon){
+                $donAllocs=is_array($donForShip['deducted_allocations']??null)?$donForShip['deducted_allocations']:[];
+                if(empty($record['lot_id']) && !empty($donAllocs[0]['lot_id']))$record['lot_id']=(string)$donAllocs[0]['lot_id'];
+                if(empty($record['hadeeya_items']) && !empty($donForShip['hadeeya_items']))$record['hadeeya_items']=$donForShip['hadeeya_items'];
+                $record['stock_deducted']=false;
+                $record['stock_deducted_by_donation']=true;
+            } else {
             $multiItems=($donForShip && !empty($donForShip['hadeeya_items']) && is_array($donForShip['hadeeya_items']) && count($donForShip['hadeeya_items'])>1 && empty($record['lot_id']) && (($record['hadeeya_id']??'')==='' || ($record['hadeeya_id']??'')===($donForShip['hadeeya_id']??'')))
                 ?$donForShip['hadeeya_items']
                 :[];
             if($multiItems && !in_array($status,['returned','cancelled'],true)){
                 $record['hadeeya_items']=$multiItems;
-                $allocs=$this->deductMultiHadeeyaFifo($multiItems,$id,$actorId,$now,'ตัดสต็อกอัตโนมัติจากรายการจัดส่ง #'.substr($id,0,12),$changes,true);
+                $shipPending=[];
+                $allocs=$this->deductMultiHadeeyaFifo($multiItems,$id,$actorId,$now,'ตัดสต็อกอัตโนมัติจากรายการจัดส่ง #'.substr($id,0,12),$changes,true,$shipPending,(string)($donForShip['campaign_id']??''));
+                $this->flushPendingLots($shipPending,$changes);
                 if($allocs){
                     $record['lot_id']=$allocs[0]['lot_id'];
                     $record['hadeeya_id']=$multiItems[0]['hadeeya_id'];
@@ -528,6 +560,7 @@ final class Api {
                     $changes[]=['collection'=>'inventory_moves','id'=>$movId,'record'=>$movement,'summary'=>Schema::summary('inventory_moves',$movement)];
                     $changes[]=$this->auditChange('inventory_moves',$movId,'auto_issue');
                 }
+            }
             }
             if($status==='returned'){
                 $don=!empty($record['donation_id'])?$this->store->read('donations',(string)$record['donation_id']):null;
@@ -577,6 +610,13 @@ final class Api {
             if($module==='stock_lots' && (int)($current['quantity']??0)!==0)crm_json(['error'=>'Cannot delete a non-empty stock lot'],422);
             $record=$current;
             $record['deleted_at']=$now;
+            if($module==='donations' && !empty($current['stock_deducted'])){
+                $delPending=[];
+                $this->restoreShipmentAllocations($current,$id,$actorId,$now,'คืนสต็อกอัตโนมัติ (ลบรายการบริจาค #'.substr($id,0,12).')',$extraChanges,$delPending);
+                $this->flushPendingLots($delPending,$extraChanges);
+                $record['stock_deducted']=false;
+                $record['deducted_allocations']=[];
+            }
             if($module==='shipments' && !empty($current['stock_deducted'])){
                 $this->restoreShipmentAllocations($current,$id,$actorId,$now,'คืนสต็อกอัตโนมัติ (ลบรายการจัดส่ง #'.substr($id,0,12).')',$extraChanges);
                 $record['stock_deducted']=false;
@@ -589,8 +629,47 @@ final class Api {
                 $linkedCampIds=$this->parseIdListInput($body,'linked_campaign_ids','linked_campaign_ids_json');
                 $this->syncHadeeyaCampaignLinks($id,$linkedCampIds,$now,$extraChanges);
             }
-            if($module==='donations' && !empty($record['contact_id'])){
-                $extraChanges=array_merge($extraChanges,$this->syncContactLoyaltyChange((string)$record['contact_id'],$id,(int)$record['amount_satang'],true,$now));
+            if($module==='donations'){
+                if(!empty($record['contact_id'])){
+                    $extraChanges=array_merge($extraChanges,$this->syncContactLoyaltyChange((string)$record['contact_id'],$id,(int)$record['amount_satang'],true,$now));
+                }
+                $oldItems=isset($current['hadeeya_items'])&&is_array($current['hadeeya_items'])?$current['hadeeya_items']:(!empty($current['hadeeya_id'])?[['hadeeya_id'=>(string)$current['hadeeya_id'],'qty'=>max(1,(int)($current['hadeeya_qty']??1))]]:[]);
+                $newItems=isset($record['hadeeya_items'])&&is_array($record['hadeeya_items'])?$record['hadeeya_items']:(!empty($record['hadeeya_id'])?[['hadeeya_id'=>(string)$record['hadeeya_id'],'qty'=>max(1,(int)($record['hadeeya_qty']??1))]]:[]);
+                $newHStatus=(string)($record['hadeeya_status']??'');
+                $newNeedsStock=!empty($newItems) && !in_array($newHStatus,['no_hadeeya','none'],true) && ($record['status']??'confirmed')!=='cancelled';
+                $wasDonDeducted=!empty($current['stock_deducted']);
+                $itemsChanged=json_encode($oldItems)!==json_encode($newItems) || ($wasDonDeducted && !$newNeedsStock) || (!$wasDonDeducted && $newNeedsStock);
+                if($itemsChanged){
+                    $hasShipDeducted=false;
+                    if(!$wasDonDeducted){
+                        foreach($this->store->summaries('shipments') as $sh){
+                            if(($sh['donation_id']??'')===$id && ($sh['status']??'')!=='cancelled'){
+                                $shFull=$this->store->read('shipments',(string)$sh['id']);
+                                if($shFull && !empty($shFull['stock_deducted'])){$hasShipDeducted=true;break;}
+                            }
+                        }
+                    }
+                    if(!$hasShipDeducted){
+                        $editPending=[];
+                        if($wasDonDeducted){
+                            $this->restoreShipmentAllocations($current,$id,$actorId,$now,'คืนสต็อกเดิมก่อนอัปเดตรายการบริจาค #'.substr($id,0,12),$extraChanges,$editPending);
+                            $record['stock_deducted']=false;
+                            $record['deducted_lot_id']='';
+                            $record['deducted_qty']=0;
+                            $record['deducted_allocations']=[];
+                        }
+                        if($newNeedsStock){
+                            $newAllocs=$this->deductMultiHadeeyaFifo($newItems,$id,$actorId,$now,'ตัดสต็อกอัตโนมัติจากรายการบริจาค #'.substr($id,0,12),$extraChanges,true,$editPending,(string)($record['campaign_id']??''));
+                            if($newAllocs){
+                                $record['stock_deducted']=true;
+                                $record['deducted_lot_id']=$newAllocs[0]['lot_id'];
+                                $record['deducted_qty']=array_sum(array_column($newAllocs,'qty'));
+                                $record['deducted_allocations']=$newAllocs;
+                            }
+                        }
+                        $this->flushPendingLots($editPending,$extraChanges);
+                    }
+                }
             }
             if($module==='shipments'){
                 $wasDeducted=!empty($current['stock_deducted']);
@@ -735,43 +814,104 @@ final class Api {
         $this->store->transact($allChanges);
         crm_json(['ok'=>true,'record'=>$record]);
     }
-    private function deductMultiHadeeyaFifo(array $items,string $shipId,string $actorId,string $now,string $reason,array &$changes,bool $strict=false): array {
+    private function flushPendingLots(array &$pendingLots,array &$changes): void {
+        foreach($pendingLots as $lotId=>$entry){
+            $lot=$entry['record'];
+            $lot['version']++;
+            $changes[]=[
+                'collection'=>'stock_lots',
+                'id'=>(string)$lotId,
+                'record'=>$lot,
+                'summary'=>Schema::summary('stock_lots',$lot),
+                'expected_version'=>(int)$entry['orig_version'],
+            ];
+        }
+        $pendingLots=[];
+    }
+    private function deductMultiHadeeyaFifo(array $items,string $refId,string $actorId,string $now,string $reason,array &$changes,bool $strict=false,?array &$pendingLots=null,string $campaignId=''): array {
+        $ownPending=($pendingLots===null);
+        $localPending=[];
+        if($ownPending)$pendingLots=&$localPending;
         $allocs=[];
         foreach($items as $it){
             $hid=trim((string)($it['hadeeya_id']??''));
-            $qty=max(1,(int)($it['qty']??1));
+            $need=max(1,(int)($it['qty']??1));
             if($hid==='')continue;
-            $fifo=$this->findFifoLot($hid,$qty);
-            if(!$fifo){
+
+            $candidates=[];
+            foreach($this->store->summaries('stock_lots') as $sumLot){
+                if((string)($sumLot['hadeeya_id']??'')!==$hid)continue;
+                $lid=(string)$sumLot['id'];
+                if(isset($pendingLots[$lid])){
+                    $avail=(int)($pendingLots[$lid]['record']['quantity']??0);
+                } else {
+                    $avail=(int)($sumLot['quantity']??0);
+                }
+                if($avail>0){
+                    $candidates[]=['id'=>$lid,'created_at'=>(string)($sumLot['created_at']??''),'avail'=>$avail];
+                }
+            }
+            usort($candidates,fn($a,$b)=>strcmp($a['created_at'],$b['created_at']));
+            $totalAvail=array_sum(array_column($candidates,'avail'));
+            if($totalAvail<$need){
                 if($strict){
                     $hObj=$this->store->read('hadeeya',$hid);
-                    throw new InvalidArgumentException('สต็อกของ "'.($hObj['name']??$hid).'" ไม่เพียงพอสำหรับจัดส่ง (ต้องการ '.$qty.' ชิ้น)');
+                    $hNm=$hObj['name']??$hid;
+                    throw new InvalidArgumentException("สต็อกของ \"{$hNm}\" ไม่เพียงพอ (คงเหลือ {$totalAvail} ชิ้น / ต้องการ {$need} ชิ้น)");
                 }
-                continue;
+                if($totalAvail<=0)continue;
+                $need=$totalAvail;
             }
-            $lot=$this->store->read('stock_lots',(string)$fifo['id']);
-            if(!$lot || !empty($lot['deleted_at']) || (int)$lot['quantity']<$qty){
-                if($strict)throw new InvalidArgumentException('สต็อกในล็อตไม่เพียงพอ');
-                continue;
+            $hObj=$this->store->read('hadeeya',$hid);
+            $rem=$need;
+            foreach($candidates as $cand){
+                if($rem<=0)break;
+                $lid=$cand['id'];
+                if(!isset($pendingLots[$lid])){
+                    $lot=$this->store->read('stock_lots',$lid);
+                    if(!$lot || !empty($lot['deleted_at']))continue;
+                    $pendingLots[$lid]=['record'=>$lot,'orig_version'=>(int)$lot['version']];
+                }
+                $lot=&$pendingLots[$lid]['record'];
+                $beforeQty=(int)($lot['quantity']??0);
+                if($beforeQty<=0)continue;
+                $take=min($rem,$beforeQty);
+                $afterQty=$beforeQty-$take;
+                $lot['quantity']=$afterQty;
+                $lot['used_total']=max(0,(int)($lot['used_total']??0)+$take);
+                $lot['updated_at']=$now;
+                unset($lot);
+
+                $movId=crm_id('mov');
+                $lotRef=$pendingLots[$lid]['record'];
+                $movement=[
+                    'id'=>$movId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,
+                    'lot_display'=>(string)($lotRef['lot_code']??$lid),
+                    'lot_id'=>$lid,
+                    'hadeeya_sku'=>(string)($hObj['sku']??''),
+                    'hadeeya_id'=>$hid,
+                    'hadeeya_name'=>(string)($hObj['name']??''),
+                    'campaign_id'=>$campaignId!==''?$campaignId:(string)($lotRef['campaign_id']??''),
+                    'movement'=>'issue',
+                    'move_date'=>substr($now,0,10),
+                    'quantity'=>$take,'before'=>$beforeQty,'after'=>$afterQty,
+                    'reason'=>$reason,'actor'=>$actorId,
+                ];
+                $changes[]=['collection'=>'inventory_moves','id'=>$movId,'record'=>$movement,'summary'=>Schema::summary('inventory_moves',$movement)];
+                $changes[]=$this->auditChange('inventory_moves',$movId,'auto_issue');
+                $allocs[]=['lot_id'=>$lid,'hadeeya_id'=>$hid,'qty'=>$take];
+                $rem-=$take;
             }
-            $lotId=(string)$lot['id'];
-            $lotPrev=(int)$lot['version'];
-            $beforeQty=(int)$lot['quantity'];
-            $afterQty=$beforeQty-$qty;
-            $lot['quantity']=$afterQty;
-            $lot['used_total']=max(0,(int)($lot['used_total']??0)+$qty);
-            $lot['updated_at']=$now;
-            $lot['version']++;
-            $movId=crm_id('mov');
-            $movement=['id'=>$movId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,'lot_id'=>$lotId,'movement'=>'issue','quantity'=>$qty,'before'=>$beforeQty,'after'=>$afterQty,'reason'=>$reason,'actor'=>$actorId];
-            $changes[]=['collection'=>'stock_lots','id'=>$lotId,'record'=>$lot,'summary'=>Schema::summary('stock_lots',$lot),'expected_version'=>$lotPrev];
-            $changes[]=['collection'=>'inventory_moves','id'=>$movId,'record'=>$movement,'summary'=>Schema::summary('inventory_moves',$movement)];
-            $changes[]=$this->auditChange('inventory_moves',$movId,'auto_issue');
-            $allocs[]=['lot_id'=>$lotId,'hadeeya_id'=>$hid,'qty'=>$qty];
+        }
+        if($ownPending){
+            $this->flushPendingLots($localPending,$changes);
         }
         return $allocs;
     }
-    private function restoreShipmentAllocations(array $shipRecord,string $shipId,string $actorId,string $now,string $reason,array &$changes): void {
+    private function restoreShipmentAllocations(array $shipRecord,string $refId,string $actorId,string $now,string $reason,array &$changes,?array &$pendingLots=null): void {
+        $ownPending=($pendingLots===null);
+        $localPending=[];
+        if($ownPending)$pendingLots=&$localPending;
         $allocs=[];
         if(!empty($shipRecord['deducted_allocations']) && is_array($shipRecord['deducted_allocations'])){
             $allocs=$shipRecord['deducted_allocations'];
@@ -784,19 +924,41 @@ final class Api {
             $lid=trim((string)($al['lot_id']??''));
             $rq=max(1,(int)($al['qty']??1));
             if($lid==='')continue;
-            $lot=$this->store->read('stock_lots',$lid);
-            if(!$lot || !empty($lot['deleted_at']))continue;
-            $oldQty=(int)$lot['quantity'];
+            if(!isset($pendingLots[$lid])){
+                $lot=$this->store->read('stock_lots',$lid);
+                if(!$lot || !empty($lot['deleted_at']))continue;
+                $pendingLots[$lid]=['record'=>$lot,'orig_version'=>(int)$lot['version']];
+            }
+            $lot=&$pendingLots[$lid]['record'];
+            $oldQty=(int)($lot['quantity']??0);
             $newQty=$oldQty+$rq;
-            $lotPrev=(int)$lot['version'];
             $lot['quantity']=$newQty;
             $lot['used_total']=max(0,(int)($lot['used_total']??0)-$rq);
             $lot['updated_at']=$now;
-            $lot['version']++;
+            $hid=(string)($al['hadeeya_id']??$lot['hadeeya_id']??'');
+            $lotCode=(string)($lot['lot_code']??$lid);
+            $lotCamp=(string)($lot['campaign_id']??'');
+            unset($lot);
+
+            $hObj=$hid!==''?$this->store->read('hadeeya',$hid):null;
             $movId=crm_id('mov');
-            $movement=['id'=>$movId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,'lot_id'=>$lid,'movement'=>'receive','quantity'=>$rq,'before'=>$oldQty,'after'=>$newQty,'reason'=>$reason,'actor'=>$actorId];
-            $changes[]=['collection'=>'stock_lots','id'=>$lid,'record'=>$lot,'summary'=>Schema::summary('stock_lots',$lot),'expected_version'=>$lotPrev];
+            $movement=[
+                'id'=>$movId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,
+                'lot_display'=>$lotCode,
+                'lot_id'=>$lid,
+                'hadeeya_sku'=>(string)($hObj['sku']??''),
+                'hadeeya_id'=>$hid,
+                'hadeeya_name'=>(string)($hObj['name']??''),
+                'campaign_id'=>$lotCamp,
+                'movement'=>'receive',
+                'move_date'=>substr($now,0,10),
+                'quantity'=>$rq,'before'=>$oldQty,'after'=>$newQty,
+                'reason'=>$reason,'actor'=>$actorId,
+            ];
             $changes[]=['collection'=>'inventory_moves','id'=>$movId,'record'=>$movement,'summary'=>Schema::summary('inventory_moves',$movement)];
+        }
+        if($ownPending){
+            $this->flushPendingLots($localPending,$changes);
         }
     }
     private function findFifoLot(string $hadeeyaId,int $minQty=1): ?array {
@@ -3219,13 +3381,43 @@ final class Api {
             $contactUpdated=true;
         }
 
-        // 2. Update Donation Hadeeya Status & Item (mapped to main 6-option enum)
+        // 2. Update Donation Hadeeya Status & Item (mapped to main 6-option enum) + Sync Stock on Donation
+        $donOwnsStock=false;
+        $donAllocLotId='';
         if($donationId!==''){
             $donation=$this->store->read('donations',$donationId);
             if(!$donation || !empty($donation['deleted_at'])){
                 throw new InvalidArgumentException('ไม่พบรายการบริจาคที่อ้างอิง');
             }
             $donPrevVer=(int)$donation['version'];
+            $oldDonItems=isset($donation['hadeeya_items'])&&is_array($donation['hadeeya_items'])?$donation['hadeeya_items']:(!empty($donation['hadeeya_id'])?[['hadeeya_id'=>(string)$donation['hadeeya_id'],'qty'=>max(1,(int)($donation['hadeeya_qty']??1))]]:[]);
+            $wasDonStock=!empty($donation['stock_deducted']);
+            $ccPending=[];
+            $needDonStock=($hStatus==='receive' && !empty($normHadItems));
+            $itemsDiff=json_encode($oldDonItems)!==json_encode($normHadItems);
+
+            if($wasDonStock && (!$needDonStock || $itemsDiff)){
+                $this->restoreShipmentAllocations($donation,$donationId,$actorId,$now,'คืนสต็อกเดิมจาก Call Center (รายการบริจาค #'.substr($donationId,0,12).')',$changes,$ccPending);
+                $donation['stock_deducted']=false;
+                $donation['deducted_lot_id']='';
+                $donation['deducted_qty']=0;
+                $donation['deducted_allocations']=[];
+                $wasDonStock=false;
+            }
+            if(!$wasDonStock && $needDonStock){
+                $ccAllocs=$this->deductMultiHadeeyaFifo($normHadItems,$donationId,$actorId,$now,'ตัดสต็อกอัตโนมัติจาก Call Center (รายการบริจาค #'.substr($donationId,0,12).')',$changes,true,$ccPending,(string)($donation['campaign_id']??''));
+                if($ccAllocs){
+                    $donation['stock_deducted']=true;
+                    $donation['deducted_lot_id']=$ccAllocs[0]['lot_id'];
+                    $donation['deducted_qty']=array_sum(array_column($ccAllocs,'qty'));
+                    $donation['deducted_allocations']=$ccAllocs;
+                    $wasDonStock=true;
+                }
+            }
+            $this->flushPendingLots($ccPending,$changes);
+            $donOwnsStock=$wasDonStock;
+            $donAllocLotId=(string)($donation['deducted_lot_id']??'');
+
             $donation['hadeeya_status']=match($hStatus){
                 'receive'=>'confirmed_call',
                 'self_pickup'=>'self_pickup',
@@ -3304,14 +3496,21 @@ final class Api {
                             $existingShip['deducted_allocations']=[];
                             $existingShip['lot_id']='';
                         }
-                        $allocs=$this->deductMultiHadeeyaFifo($normHadItems,$shipId,$actorId,$now,'ตัดสต็อกอัตโนมัติจาก Call Center (ใบจัดส่ง #'.substr($shipId,0,12).')',$changes,false);
-                        if($allocs){
-                            $existingShip['lot_id']=$allocs[0]['lot_id'];
-                            $existingShip['stock_deducted']=true;
-                            $existingShip['deducted_lot_id']=$allocs[0]['lot_id'];
-                            $existingShip['deducted_qty']=$allocs[0]['qty'];
-                            $existingShip['deducted_allocations']=$allocs;
+                        if($donOwnsStock){
+                            $existingShip['lot_id']=$donAllocLotId;
+                            $existingShip['stock_deducted']=false;
+                            $existingShip['stock_deducted_by_donation']=true;
                             $stockDeducted=true;
+                        } else {
+                            $allocs=$this->deductMultiHadeeyaFifo($normHadItems,$shipId,$actorId,$now,'ตัดสต็อกอัตโนมัติจาก Call Center (ใบจัดส่ง #'.substr($shipId,0,12).')',$changes,false);
+                            if($allocs){
+                                $existingShip['lot_id']=$allocs[0]['lot_id'];
+                                $existingShip['stock_deducted']=true;
+                                $existingShip['deducted_lot_id']=$allocs[0]['lot_id'];
+                                $existingShip['deducted_qty']=$allocs[0]['qty'];
+                                $existingShip['deducted_allocations']=$allocs;
+                                $stockDeducted=true;
+                            }
                         }
 
                         $existingShip['updated_at']=$now;
@@ -3322,9 +3521,17 @@ final class Api {
                     }
                 } else {
                     $shipId=crm_id('shp');
-                    $allocs=$this->deductMultiHadeeyaFifo($normHadItems,$shipId,$actorId,$now,'ตัดสต็อกอัตโนมัติจาก Call Center (สร้างใบจัดส่ง #'.substr($shipId,0,12).')',$changes,false);
-                    $lotId=$allocs?((string)$allocs[0]['lot_id']):'';
-                    $stockDeducted=!empty($allocs);
+                    if($donOwnsStock){
+                        $allocs=[];
+                        $lotId=$donAllocLotId;
+                        $stockDeducted=true;
+                        $shipOwnDeducted=false;
+                    } else {
+                        $allocs=$this->deductMultiHadeeyaFifo($normHadItems,$shipId,$actorId,$now,'ตัดสต็อกอัตโนมัติจาก Call Center (สร้างใบจัดส่ง #'.substr($shipId,0,12).')',$changes,false);
+                        $lotId=$allocs?((string)$allocs[0]['lot_id']):'';
+                        $stockDeducted=!empty($allocs);
+                        $shipOwnDeducted=$stockDeducted;
+                    }
                     $newShip=[
                         'id'=>$shipId,
                         'version'=>1,
@@ -3344,9 +3551,10 @@ final class Api {
                         'received_at'=>'',
                         'note'=>$shipNote,
                         'proof_file_id'=>'',
-                        'stock_deducted'=>$stockDeducted,
-                        'deducted_lot_id'=>$stockDeducted?$lotId:'',
-                        'deducted_qty'=>$stockDeducted?(int)$allocs[0]['qty']:0,
+                        'stock_deducted'=>$shipOwnDeducted,
+                        'stock_deducted_by_donation'=>$donOwnsStock,
+                        'deducted_lot_id'=>$shipOwnDeducted?$lotId:'',
+                        'deducted_qty'=>$shipOwnDeducted?(int)$allocs[0]['qty']:0,
                         'deducted_allocations'=>$allocs,
                     ];
                     $changes[]=['collection'=>'shipments','id'=>$shipId,'record'=>$newShip,'summary'=>Schema::summary('shipments',$newShip)];

@@ -2133,7 +2133,8 @@
         customLabels:ccStockMeta,
         campaignId:donation?.campaign_id||'',
         campaignHadeeyaIds:Array.isArray(ctx.campaign_hadeeya_ids)?ctx.campaign_hadeeya_ids:null,
-        getDonationSatang:()=>Number(donation?.amount_satang||0)
+        getDonationSatang:()=>Number(donation?.amount_satang||0),
+        alreadyDeducted:Boolean(donation?.stock_deducted)
       });
       const autoSummaryEl=$('#cc-auto-summary',formEl);
       const cbDrawer=$('#cc-callback-drawer');
@@ -3435,11 +3436,21 @@
 
       let items=[];
       try{items=JSON.parse(widget.dataset.init||jsonInput?.value||'[]')||[];}catch(_){items=[];}
+      const origQtyMap=new Map(items.filter(x=>x&&x.hadeeya_id).map(x=>[String(x.hadeeya_id),Math.max(1,Number(x.qty||1))]));
+      const getMaxStock=hid=>{
+        const meta=state.optionItems?.hadeeya?.[String(hid)];
+        if(meta && meta.stock_qty!==undefined && meta.stock_qty!==null){
+          const base=Math.max(0,Number(meta.stock_qty||0));
+          const bonus=opts.alreadyDeducted?(origQtyMap.get(String(hid))||0):0;
+          return base+bonus;
+        }
+        return 99999;
+      };
 
       const syncAll=()=>{
         const cleaned=items.filter(x=>x&&x.hadeeya_id).map(x=>({
           hadeeya_id:String(x.hadeeya_id),
-          qty:Math.max(1,Math.min(99999,Number(x.qty||1)))
+          qty:Math.max(1,Math.min(Math.max(1,getMaxStock(x.hadeeya_id)),Number(x.qty||1)))
         }));
         items=cleaned;
         if(jsonInput)jsonInput.value=JSON.stringify(cleaned);
@@ -3452,15 +3463,19 @@
         }
         listBox.innerHTML=cleaned.map((it,idx)=>{
           const hName=state.options.hadeeya?.[it.hadeeya_id]||it.hadeeya_id;
+          const maxSt=getMaxStock(it.hadeeya_id);
+          const hasCap=maxSt<99999;
+          const atMax=hasCap && it.qty>=maxSt;
+          const stockHint=hasCap?`<span class="mh-stock-sub ${maxSt<=0?'is-out':''}">(คงเหลือ ${num(maxSt)} ชิ้น)</span>`:'';
           return `<div class="mh-item-row" data-idx="${idx}">
             <div class="mh-item-info">
               <span class="mh-item-gift" aria-hidden="true">🎁</span>
-              <span class="mh-item-name" title="${esc(hName)}">${esc(hName)}</span>
+              <span class="mh-item-name" title="${esc(hName)}">${esc(hName)} ${stockHint}</span>
             </div>
             <div class="mh-item-controls">
               <button type="button" class="mh-step-btn" data-mh-dec="${idx}" title="ลดจำนวน">−</button>
-              <input type="number" class="mh-qty-input" data-mh-qty="${idx}" min="1" max="99999" value="${esc(it.qty)}">
-              <button type="button" class="mh-step-btn" data-mh-inc="${idx}" title="เพิ่มจำนวน">＋</button>
+              <input type="number" class="mh-qty-input" data-mh-qty="${idx}" min="1" max="${esc(Math.max(1,maxSt))}" value="${esc(it.qty)}">
+              <button type="button" class="mh-step-btn" data-mh-inc="${idx}" title="${atMax?'ครบตามจำนวนสต็อกคงเหลือแล้ว':'เพิ่มจำนวน'}" ${atMax?'disabled':''}>＋</button>
               <span class="mh-unit-lbl">ชิ้น</span>
               <button type="button" class="mh-remove-btn" data-mh-rm="${idx}" title="ลบรายการนี้" aria-label="ลบรายการนี้">×</button>
             </div>
@@ -3477,13 +3492,26 @@
         listBox.querySelectorAll('[data-mh-inc]').forEach(b=>b.addEventListener('click',()=>{
           const i=Number(b.dataset.mhInc);
           if(!items[i])return;
-          items[i].qty=Math.min(99999,items[i].qty+1);
+          const maxSt=getMaxStock(items[i].hadeeya_id);
+          if(items[i].qty>=maxSt){
+            const hName=state.options.hadeeya?.[items[i].hadeeya_id]||items[i].hadeeya_id;
+            toast(`สต็อกคงเหลือของ "${hName}" มีเพียง ${num(maxSt)} ชิ้น`,true);
+            return;
+          }
+          items[i].qty=Math.min(maxSt,items[i].qty+1);
           syncAll();
         }));
         listBox.querySelectorAll('[data-mh-qty]').forEach(inp=>inp.addEventListener('change',()=>{
           const i=Number(inp.dataset.mhQty);
           if(!items[i])return;
-          items[i].qty=Math.max(1,Math.min(99999,parseInt(inp.value,10)||1));
+          const maxSt=getMaxStock(items[i].hadeeya_id);
+          let val=Math.max(1,parseInt(inp.value,10)||1);
+          if(val>maxSt){
+            const hName=state.options.hadeeya?.[items[i].hadeeya_id]||items[i].hadeeya_id;
+            toast(`สต็อกคงเหลือของ "${hName}" มีเพียง ${num(maxSt)} ชิ้น`,true);
+            val=Math.max(1,maxSt);
+          }
+          items[i].qty=val;
           syncAll();
         }));
         listBox.querySelectorAll('[data-mh-rm]').forEach(b=>b.addEventListener('click',()=>{
@@ -3584,11 +3612,23 @@
           resultsBox.innerHTML=headerHtml+(slice.length?slice.map(([hid,nm])=>{
             const curQ=pickedMap.get(hid)||0;
             const disp=customLabels[hid]||nm;
-            const minSat=Number(state.optionItems?.hadeeya?.[hid]?.min_donation_satang||0);
-            const minHint=(!customLabels[hid] && minSat>0)?`<small class="mh-min-tag">ขั้นต่ำ ${money(minSat)}</small>`:'';
-            return `<button type="button" class="relation-option" data-mh-pick="${esc(hid)}" data-mh-name="${esc(nm)}">
-              <span class="relation-opt-main"><strong>${esc(disp)}</strong>${minHint}${curQ>0?`<small class="relation-opt-phone">✓ เลือกไว้แล้ว ${num(curQ)} ชิ้น (คลิกเพื่อบวกเพิ่ม +1)</small>`:''}</span>
-              <small class="relation-opt-id">＋ เพิ่ม</small>
+            const meta=state.optionItems?.hadeeya?.[hid]||{};
+            const maxSt=getMaxStock(hid);
+            const hasCap=maxSt<99999;
+            const isOut=hasCap && maxSt<=0;
+            const minSat=Number(meta.min_donation_satang||0);
+            const subParts=[];
+            if(!customLabels[hid] && hasCap){
+              subParts.push(isOut?`<span class="mh-out-lbl">หมดสต็อก (0 ชิ้น)</span>`:`<span>คงเหลือ ${num(maxSt)} ${esc(meta.unit||'ชิ้น')}</span>`);
+            }
+            if(!customLabels[hid] && minSat>0){
+              subParts.push(`<span class="mh-min-tag">ขั้นต่ำ ${money(minSat)}</span>`);
+            }
+            const subHtml=subParts.length?`<small class="mh-opt-meta">${subParts.join(' · ')}</small>`:'';
+            const rightLbl=isOut?'หมดสต็อก':(hasCap && curQ>=maxSt?'เต็มสต็อก':'＋ เพิ่ม');
+            return `<button type="button" class="relation-option ${isOut?'is-oos':''}" data-mh-pick="${esc(hid)}" data-mh-name="${esc(nm)}" ${isOut?'disabled':''}>
+              <span class="relation-opt-main"><strong>${esc(disp)}</strong>${subHtml}${curQ>0?`<small class="relation-opt-phone">✓ เลือกไว้แล้ว ${num(curQ)} ชิ้น${(!hasCap||curQ<maxSt)?' (คลิกเพื่อบวกเพิ่ม +1)':''}</small>`:''}</span>
+              <small class="relation-opt-id">${rightLbl}</small>
             </button>`;
           }).join(''):`<div class="relation-empty">${emptyText}</div>`);
           resultsBox.classList.remove('hidden');
@@ -3600,13 +3640,23 @@
           resultsBox.querySelectorAll('[data-mh-pick]').forEach(btn=>btn.addEventListener('click',()=>{
             const hid=btn.dataset.mhPick;
             const nm=btn.dataset.mhName;
+            const maxSt=getMaxStock(hid);
+            if(maxSt<=0){
+              toast(`"${nm||hid}" หมดสต็อกแล้ว ไม่สามารถเลือกได้`,true);
+              return;
+            }
             if(nm){
               state.options.hadeeya=state.options.hadeeya||{};
               state.options.hadeeya[hid]=nm;
             }
             const ex=items.find(x=>x.hadeeya_id===hid);
-            if(ex)ex.qty=Math.min(99999,ex.qty+1);
-            else items.push({hadeeya_id:hid,qty:1});
+            if(ex){
+              if(ex.qty>=maxSt){
+                toast(`สต็อกคงเหลือของ "${nm||hid}" มีเพียง ${num(maxSt)} ชิ้น`,true);
+                return;
+              }
+              ex.qty=Math.min(maxSt,ex.qty+1);
+            } else items.push({hadeeya_id:hid,qty:1});
             searchInput.value='';
             resultsBox.classList.add('hidden');
             const stEl=rootEl.querySelector('#f_hadeeya_status');
@@ -3839,6 +3889,9 @@
         if(module==='feedback'){record.category??='suggestion';record.channel??='phone';record.status??='new';}
         if(module==='announcements')record.status??='published';
       }
+      if(module==='donations'){
+        delete state.options.hadeeya;delete state.optionItems.hadeeya;
+      }
       const fields=await Promise.all(Object.entries(schema.fields).map(([k,v])=>fieldHTML(k,v,record[k]??'',!!id,module,id||'',record)));
       let hadeeyaExtraHtml='';
       let initLinkedCamps=[];
@@ -3950,7 +4003,8 @@
       }):null;
       wireMultiHadeeyaWidgets(formEl,{
         getCampaignId:module==='donations'?(()=>formEl.querySelector('#f_campaign_id')?.value||''):null,
-        getDonationSatang:getDonSatang
+        getDonationSatang:getDonSatang,
+        alreadyDeducted:Boolean(id && record.stock_deducted)
       });
       if(module==='donations'){
         formEl.querySelector('#f_amount_satang')?.addEventListener('input',()=>{
@@ -4048,7 +4102,11 @@
             delete state.options.campaigns;delete state.optionItems.campaigns;
           }
           if(module==='shipments'){delete state.options.stock_lots;delete state.optionItems.stock_lots;}
-          if(module==='donations'){delete state.options.tasks;delete state.optionItems.tasks;}
+          if(module==='donations'){
+            delete state.options.tasks;delete state.optionItems.tasks;
+            delete state.options.hadeeya;delete state.optionItems.hadeeya;
+            delete state.options.stock_lots;delete state.optionItems.stock_lots;
+          }
           closeModal();toast(module==='donations'&&!id?'บันทึกข้อมูลและส่งต่อ Call Center อัตโนมัติเรียบร้อย':'บันทึกข้อมูลเรียบร้อย');render();
         }catch(error){
           if(submitBtn)submitBtn.disabled=false;

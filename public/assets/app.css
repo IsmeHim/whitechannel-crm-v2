@@ -2398,7 +2398,35 @@ html[data-theme=dark] .btn.cc-btn-wrong{color:#fca5a5}
   margin-top:2px;
   font-size:11px;
   font-weight:700;
-  color:#92400e;
+  color:#d97706;
+}
+.mh-opt-meta{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font-size:11px;
+  color:var(--muted);
+}
+.mh-out-lbl{
+  color:#ef4444;
+  font-weight:700;
+}
+.relation-option.is-oos{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.mh-stock-sub{
+  font-size:11.5px;
+  font-weight:600;
+  color:var(--muted);
+  margin-left:4px;
+}
+.mh-stock-sub.is-out{
+  color:#ef4444;
+}
+.mh-step-btn:disabled{
+  opacity:.4;
+  cursor:not-allowed;
 }
 .mh-min-warn{
   padding:8px 12px;
