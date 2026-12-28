@@ -78,7 +78,7 @@
     return{html,totalSatang,totalCount,count:months.length};
   }
   const icons = {dashboard:'◫',wallboard:'▣',contacts:'♙',categories:'◇',campaigns:'▦',receivers:'☎',donations:'♥',hadeeya:'◈',stock_lots:'▤',inventory_moves:'⇄',delivery_companies:'▱',shipments:'▰',tasks:'☷',feedback:'☏',announcements:'◉',reports:'▥',users:'♟',audit:'◷',settings:'⚙'};
-  const groups = [ ['ภาพรวม',['dashboard','wallboard','reports']], ['จัดการ CRM',['contacts','campaigns','categories','donations','receivers']], ['คลังและจัดส่ง',['hadeeya','stock_lots','inventory_moves','shipments','delivery_companies']], ['ติดตามและสื่อสาร',['tasks','feedback','announcements']], ['ตั้งค่าระบบ',['users','audit','settings']] ];
+  const groups = [ ['ภาพรวม',['dashboard','wallboard','reports']], ['จัดการ CRM',['contacts','campaigns','categories','donations','receivers']], ['คลังและจัดส่ง',['hadeeya','shipments','delivery_companies']], ['ติดตามและสื่อสาร',['tasks','feedback','announcements']], ['ตั้งค่าระบบ',['users','audit','settings']] ];
   const state={modules:{},roles:{},user:null,module:'dashboard',page:1,q:'',status:'',stockCampaignId:'',taskQueue:'open_all',dateFrom:'',dateTo:'',datePreset:'all',options:{},optionItems:{},table:null};
   const thaiProvinces=['กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร','ขอนแก่น','จันทบุรี','ฉะเชิงเทรา','ชลบุรี','ชัยนาท','ชัยภูมิ','ชุมพร','เชียงราย','เชียงใหม่','ตรัง','ตราด','ตาก','นครนายก','นครปฐม','นครพนม','นครราชสีมา','นครศรีธรรมราช','นครสวรรค์','นนทบุรี','นราธิวาส','น่าน','บึงกาฬ','บุรีรัมย์','ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี','พระนครศรีอยุธยา','พะเยา','พังงา','พัทลุง','พิจิตร','พิษณุโลก','เพชรบุรี','เพชรบูรณ์','แพร่','ภูเก็ต','มหาสารคาม','มุกดาหาร','แม่ฮ่องสอน','ยโสธร','ยะลา','ร้อยเอ็ด','ระนอง','ระยอง','ราชบุรี','ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร','สงขลา','สตูล','สมุทรปราการ','สมุทรสงคราม','สมุทรสาคร','สระแก้ว','สระบุรี','สิงห์บุรี','สุโขทัย','สุพรรณบุรี','สุราษฎร์ธานี','สุรินทร์','หนองคาย','หนองบัวลำภู','อ่างทอง','อำนาจเจริญ','อุดรธานี','อุตรดิตถ์','อุทัยธานี','อุบลราชธานี'];
   function detectThaiProvince(text){
@@ -191,10 +191,11 @@
   };
   const labelFor=m=>state.modules[m]?.label||({dashboard:'ภาพรวมระบบ',wallboard:'จอสดระดมทุน (LIVE)',reports:'รายงานและสถิติ',users:'ผู้ใช้งานและสิทธิ์',audit:'ประวัติการทำงาน',settings:'ตั้งค่าส่วนตัว'}[m]||m);
   function makeNav(){
+    const navActiveMod=['hadeeya','stock_lots','inventory_moves'].includes(state.module)?'hadeeya':state.module;
     $('#nav-main').innerHTML=groups.map(([name,items])=>{
       const visible=items.filter(m=>roleAllows(m));
       if(!visible.length)return '';
-      return `<div class="side-section" style="padding-top:16px">${esc(name)}</div>${visible.map(m=>`<a class="nav-link ${m===state.module?'active':''}" href="?module=${m}" data-nav="${m}"><span class="nav-icon">${icons[m]}</span>${esc(labelFor(m))}</a>`).join('')}`;
+      return `<div class="side-section" style="padding-top:16px">${esc(name)}</div>${visible.map(m=>`<a class="nav-link ${m===navActiveMod?'active':''}" href="?module=${m}" data-nav="${m}"><span class="nav-icon">${icons[m]}</span>${esc(labelFor(m))}</a>`).join('')}`;
     }).join('');
     const mobile=['dashboard','contacts','donations','tasks','settings'].filter(m=>roleAllows(m));
     $('#mobile-nav').innerHTML=mobile.map(m=>`<button data-nav="${m}" class="${m===state.module?'active':''}"><span>${icons[m]}</span>${esc(m==='dashboard'?'หน้าแรก':m==='contacts'?'สมาชิก':m==='donations'?'บริจาค':m==='tasks'?'ติดตาม':'ตั้งค่า')}</button>`).join('');
@@ -1360,6 +1361,16 @@
     for(const item of result.items||[]){names[item.id]=item.name;items[item.id]=item;}
     state.options[module]=names;state.optionItems[module]=items;return names;
   }
+  async function fetchCampaignHadeeyaIds(campaignId){
+    const cid=String(campaignId||'').trim();
+    if(!cid)return null;
+    state.campaignHadeeyaCache=state.campaignHadeeyaCache||{};
+    if(Array.isArray(state.campaignHadeeyaCache[cid]))return state.campaignHadeeyaCache[cid];
+    const info=await api('campaign-hadeeya',{campaign_id:cid});
+    const ids=Array.isArray(info?.linked_hadeeya_ids)?info.linked_hadeeya_ids.map(String):[];
+    state.campaignHadeeyaCache[cid]=ids;
+    return ids;
+  }
   function pillClass(value){
     const success=['active','confirmed','confirmed_call','self_pickup','delivered','called','done','resolved','published','1'];
     const danger=['cancelled','closed','returned','unreachable','wrong_number','urgent','0'];
@@ -1548,6 +1559,23 @@
     if(module==='contacts' && column==='address'){
       return `<span class="cell-trunc addr" title="${esc(value)}">${esc(value)}</span>`;
     }
+    if(module==='hadeeya' && column==='min_donation_satang'){
+      const sat=Number(value||0);
+      if(sat<=0)return '<span class="cell-muted">ไม่กำหนด</span>';
+      return `<span class="pill yellow">ขั้นต่ำ ${money(sat)}</span>`;
+    }
+    if(module==='hadeeya' && column==='stock_total'){
+      const q=Number(row?.stock_total??value??0);
+      const u=row?.unit||'ชิ้น';
+      return `<span class="pill ${q>0?'green':'red'}">${num(q)} ${esc(u)}</span>`;
+    }
+    if(module==='hadeeya' && column==='linked_campaigns'){
+      const list=Array.isArray(row?.linked_campaigns)?row.linked_campaigns:[];
+      if(!list.length)return '<span class="cell-muted">ยังไม่ผูกโครงการ</span>';
+      const firstTwo=list.slice(0,2).map(c=>`<span class="pill blue" title="${esc(c.name)}">${esc(String(c.name||'').length>22?String(c.name).slice(0,22)+'…':c.name)}</span>`).join(' ');
+      const more=list.length>2?` <span class="pill">+อีก ${num(list.length-2)}</span>`:'';
+      return `<div class="had-camp-pills">${firstTwo}${more}</div>`;
+    }
     if(module==='donations' && column==='campaign_id'){
       const cName=state.options.campaigns?.[value]||String(value).slice(0,23);
       return `<span class="cell-trunc" title="${esc(cName)}">${esc(cName)}</span>`;
@@ -1642,6 +1670,10 @@
     if(m==='campaigns'){
       return `${quickActionBtn(m,row,canWrite)}<button type="button" class="btn small" data-camp-report="${esc(row.id)}" title="เปิดรายงานสต็อกฮาดียะห์ของโครงการนี้">${svgIcon('barChart',13)} ดูรายงาน</button>${canWrite?`<button type="button" class="btn small ghost" data-camp-link="${esc(row.id)}" title="จัดการรายการฮาดียะห์ที่ผูกกับโครงการ">${svgIcon('gift',13)} ผูกฮาดียะห์</button>`:''}<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
     }
+    if(m==='hadeeya'){
+      const stockBtn=canWrite&&roleAllows('stock_lots',true)?`<button type="button" class="btn small primary" data-had-stock="${esc(row.id)}" title="รับของเข้าเพิ่ม หรือปรับยอดสต็อกของรายการนี้">＋ สต็อก</button>`:'';
+      return `${stockBtn}<button class="btn small" data-view="${esc(row.id)}">ดูข้อมูล</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
+    }
     return `${quickActionBtn(m,row,canWrite)}<button class="btn small" data-view="${esc(row.id)}">${m==='contacts'?`${svgIcon('user',13)} โปรไฟล์ 360°`:(m==='donations'?'ดู':'ดูข้อมูล')}</button>${canWrite?`<button class="btn small ghost" data-edit="${esc(row.id)}">แก้ไข</button>`:''}${delBtn}`;
   }
   async function updateQuickStatus(module,id,field,value,el=null){
@@ -1735,9 +1767,16 @@
         ${ms.issue_qty>0?`<span>จ่ายออกรวม: <strong>${num(ms.issue_qty)}</strong> ชิ้น</span>`:''}
       </div>
     </div>`:'';
-    const pageDesc=m==='tasks'?'คลิกที่รายชื่อเพื่อโทรสอบถาม บันทึกที่อยู่จัดส่ง และเลือกของฮาดียะห์ได้ในหน้าต่างเดียว':'จัดการข้อมูลพร้อมระบบค้นหาและบันทึกประวัติการเปลี่ยนแปลง';
+    const isHadeeyaHub=['hadeeya','stock_lots','inventory_moves'].includes(m);
+    const hadHubTabs=isHadeeyaHub?`<div class="had-hub-tabs" role="tablist" aria-label="คลังฮาดียะห์">
+      ${roleAllows('hadeeya')?`<button type="button" class="had-hub-tab ${m==='hadeeya'?'active':''}" data-hub-tab="hadeeya">${svgIcon('gift',14)} รายการฮาดียะห์</button>`:''}
+      ${roleAllows('stock_lots')?`<button type="button" class="had-hub-tab ${m==='stock_lots'?'active':''}" data-hub-tab="stock_lots">${svgIcon('package',14)} สต็อกตามโครงการ / ล็อต</button>`:''}
+      ${roleAllows('inventory_moves')?`<button type="button" class="had-hub-tab ${m==='inventory_moves'?'active':''}" data-hub-tab="inventory_moves">${svgIcon('refresh',14)} ประวัติเคลื่อนไหวสต็อก</button>`:''}
+    </div>`:'';
+    const pageDesc=m==='tasks'?'คลิกที่รายชื่อเพื่อโทรสอบถาม บันทึกที่อยู่จัดส่ง และเลือกของฮาดียะห์ได้ในหน้าต่างเดียว':(m==='hadeeya'?'เพิ่มของฮาดียะห์ กำหนดยอดบริจาคขั้นต่ำ รับสต็อกเริ่มต้น และผูกกับโครงการได้จบในหน้าเดียว':'จัดการข้อมูลพร้อมระบบค้นหาและบันทึกประวัติการเปลี่ยนแปลง');
     const toolbarHtml=m==='tasks'?'':`<div class="toolbar"><div class="toolbar-left"><input id="search-records" class="search-input" type="search" value="${esc(state.q)}" placeholder="ค้นหาชื่อ รหัส หรือรายละเอียด…" aria-label="ค้นหา">${filter}</div><div class="toolbar-right" style="display:flex;gap:8px">${roleAllows('reports')?btn('⇩ ส่งออก CSV','export'):''}</div></div>`;
     $('#page-content').innerHTML=header('MANAGEMENT / '+m.toUpperCase(),schema.label,pageDesc,actions)+
+      hadHubTabs+
       (showDateFilter?renderDateFilterBar():'')+
       taskQueueBar+
       donationSummaryStrip+
@@ -1745,7 +1784,12 @@
       movesSummaryStrip+
       shipmentBatchBar+
       toolbarHtml+
-      `<section class="panel table-panel"><div class="table-header"><div><h3>${m==='tasks'?'คิวรายชื่อผู้บริจาค':(m==='inventory_moves'?'ประวัติรับเข้า Lot ทั้งหมด':'รายการทั้งหมด')}</h3><p>พบ ${num(r.total)} รายการ</p></div><span class="pill">หน้า ${num(r.page)} / ${num(r.pages)}</span></div><div class="table-wrap"><table class="${m==='donations'?'donations-table':(m==='tasks'?'tasks-table':(m==='contacts'?'contacts-table':(m==='shipments'?'shipments-table':'')))}"><thead><tr>${m==='shipments'?`<th class="cell-check"><input type="checkbox" id="chk-all-shipments" class="chk-header" title="เลือกทั้งหมดในหน้านี้" aria-label="เลือกทั้งหมด"></th>`:''}${columns.map(col=>{const donHdr=m==='donations'?{contact_phone:'เบอร์โทร / ผู้บริจาค',campaign_id:'โครงการ',amount_satang:'ยอดบริจาค / วันที่',hadeeya_id:'รายการฮาดียะห์',hadeeya_status:'สถานะ'}[col]:(m==='tasks'?{cc_donor:'ผู้บริจาค / เบอร์โทร',cc_detail:'ยอดบริจาค & สิ่งที่ต้องถาม',cc_status:'สถานะ'}[col]:(m==='contacts'?{legacy_id:'รหัสสมาชิก',name:'ชื่อ-นามสกุล',phone:'เบอร์โทรศัพท์',province:'จังหวัด',address:'ที่อยู่จัดส่ง'}[col]:(m==='shipments'?{donation_id:'ผู้รับ / เบอร์โทร',hadeeya_id:'ฮาดียะห์ / ล็อต',tracking_no:'เลขพัสดุ / วันที่ส่ง',status:'สถานะ'}[col]:(m==='campaigns'?{linked_hadeeya_count:'จำนวนฮาดียะห์ที่ผูกไว้'}[col]:(m==='stock_lots'?{received_qty:'รับเข้า',used_qty:'ใช้ไป',quantity:'คงเหลือในคลัง (ชิ้น)'}[col]:null)))));return `<th>${esc(donHdr||schema.fields[col]?.label||({created_at:'วันที่สร้าง',updated_at:'อัปเดต',contact_phone:'เบอร์โทรศัพท์'}[col]||col))}</th>`;}).join('')}<th>จัดการ</th></tr></thead><tbody>${r.items.length?r.items.map(row=>`<tr class="${m==='tasks'&&canWrite?'cc-clickable-row':''}" ${m==='tasks'&&canWrite?`data-cc-row="${esc(row.id)}"`:''}>${m==='shipments'?`<td class="cell-check"><input type="checkbox" class="chk-ship-row" data-id="${esc(row.id)}" data-status="${esc(row.status||'')}" aria-label="เลือกรายการ ${esc(row.id)}"></td>`:''}${columns.map((col,i)=>`<td class="${i===0?'cell-primary':''}">${humanValue(col,row[col],schema.fields[col],row,m,canWrite)}</td>`).join('')}<td><div class="table-actions">${rowActionButtons(m,row,canWrite,allowDelete)}</div></td></tr>`).join(''):`<tr><td colspan="${columns.length+1+(m==='shipments'?1:0)}"><div class="empty"><div class="empty-icon">${m==='tasks'?'✓':'☷'}</div><h3>${m==='tasks'?'ไม่มีสายค้างในคิวนี้':'ไม่พบข้อมูล'}</h3><p>${m==='tasks'?'ผู้บริจาคในหมวดนี้ได้รับการติดต่อครบเรียบร้อยแล้ว':'ลองค้นหาด้วยคำอื่น ปรับช่วงวันที่ หรือเพิ่มรายการใหม่'}</p></div></td></tr>`}</tbody></table></div><div class="table-footer"><span>${r.total?`แสดง ${(r.page-1)*20+1}–${Math.min(r.total,r.page*20)} จาก ${num(r.total)}`:'ไม่มีรายการ'}</span><div class="pagination"><button id="prev-page" class="btn small" ${r.page<=1?'disabled':''}>ก่อนหน้า</button><button id="next-page" class="btn small" ${r.page>=r.pages?'disabled':''}>ถัดไป</button></div></div></section>`;
+      `<section class="panel table-panel"><div class="table-header"><div><h3>${m==='tasks'?'คิวรายชื่อผู้บริจาค':(m==='inventory_moves'?'ประวัติรับเข้า Lot ทั้งหมด':'รายการทั้งหมด')}</h3><p>พบ ${num(r.total)} รายการ</p></div><span class="pill">หน้า ${num(r.page)} / ${num(r.pages)}</span></div><div class="table-wrap"><table class="${m==='donations'?'donations-table':(m==='tasks'?'tasks-table':(m==='contacts'?'contacts-table':(m==='shipments'?'shipments-table':'')))}"><thead><tr>${m==='shipments'?`<th class="cell-check"><input type="checkbox" id="chk-all-shipments" class="chk-header" title="เลือกทั้งหมดในหน้านี้" aria-label="เลือกทั้งหมด"></th>`:''}${columns.map(col=>{const donHdr=m==='donations'?{contact_phone:'เบอร์โทร / ผู้บริจาค',campaign_id:'โครงการ',amount_satang:'ยอดบริจาค / วันที่',hadeeya_id:'รายการฮาดียะห์',hadeeya_status:'สถานะ'}[col]:(m==='tasks'?{cc_donor:'ผู้บริจาค / เบอร์โทร',cc_detail:'ยอดบริจาค & สิ่งที่ต้องถาม',cc_status:'สถานะ'}[col]:(m==='contacts'?{legacy_id:'รหัสสมาชิก',name:'ชื่อ-นามสกุล',phone:'เบอร์โทรศัพท์',province:'จังหวัด',address:'ที่อยู่จัดส่ง'}[col]:(m==='shipments'?{donation_id:'ผู้รับ / เบอร์โทร',hadeeya_id:'ฮาดียะห์ / ล็อต',tracking_no:'เลขพัสดุ / วันที่ส่ง',status:'สถานะ'}[col]:(m==='campaigns'?{linked_hadeeya_count:'จำนวนฮาดียะห์ที่ผูกไว้'}[col]:(m==='stock_lots'?{received_qty:'รับเข้า',used_qty:'ใช้ไป',quantity:'คงเหลือในคลัง (ชิ้น)'}[col]:(m==='hadeeya'?{sku:'รหัส (SKU)',name:'ชื่อรายการฮาดียะห์',min_donation_satang:'ยอดบริจาคขั้นต่ำ',stock_total:'คงเหลือในคลัง',linked_campaigns:'โครงการที่ผูก',active:'สถานะ'}[col]:null))))));return `<th>${esc(donHdr||schema.fields[col]?.label||({created_at:'วันที่สร้าง',updated_at:'อัปเดต',contact_phone:'เบอร์โทรศัพท์'}[col]||col))}</th>`;}).join('')}<th>จัดการ</th></tr></thead><tbody>${r.items.length?r.items.map(row=>`<tr class="${m==='tasks'&&canWrite?'cc-clickable-row':''}" ${m==='tasks'&&canWrite?`data-cc-row="${esc(row.id)}"`:''}>${m==='shipments'?`<td class="cell-check"><input type="checkbox" class="chk-ship-row" data-id="${esc(row.id)}" data-status="${esc(row.status||'')}" aria-label="เลือกรายการ ${esc(row.id)}"></td>`:''}${columns.map((col,i)=>`<td class="${i===0?'cell-primary':''}">${humanValue(col,row[col],schema.fields[col],row,m,canWrite)}</td>`).join('')}<td><div class="table-actions">${rowActionButtons(m,row,canWrite,allowDelete)}</div></td></tr>`).join(''):`<tr><td colspan="${columns.length+1+(m==='shipments'?1:0)}"><div class="empty"><div class="empty-icon">${m==='tasks'?'✓':'☷'}</div><h3>${m==='tasks'?'ไม่มีสายค้างในคิวนี้':'ไม่พบข้อมูล'}</h3><p>${m==='tasks'?'ผู้บริจาคในหมวดนี้ได้รับการติดต่อครบเรียบร้อยแล้ว':'ลองค้นหาด้วยคำอื่น ปรับช่วงวันที่ หรือเพิ่มรายการใหม่'}</p></div></td></tr>`}</tbody></table></div><div class="table-footer"><span>${r.total?`แสดง ${(r.page-1)*20+1}–${Math.min(r.total,r.page*20)} จาก ${num(r.total)}`:'ไม่มีรายการ'}</span><div class="pagination"><button id="prev-page" class="btn small" ${r.page<=1?'disabled':''}>ก่อนหน้า</button><button id="next-page" class="btn small" ${r.page>=r.pages?'disabled':''}>ถัดไป</button></div></div></section>`;
+    document.querySelectorAll('[data-hub-tab]').forEach(b=>b.addEventListener('click',()=>{
+      const targetMod=b.dataset.hubTab;
+      if(targetMod && targetMod!==state.module)navigate(targetMod);
+    }));
+    document.querySelectorAll('[data-had-stock]').forEach(b=>b.addEventListener('click',()=>openQuickHadeeyaStockModal(b.dataset.hadStock)));
     if(showDateFilter)wireDateFilterBar();
     $('[data-action="new"]')?.addEventListener('click',()=>openForm(m));
     $('[data-action="new-move"]')?.addEventListener('click',()=>openMovement());
@@ -2073,11 +2117,19 @@
       const noteEl=$('#cc-task-note',formEl);
       const ccStockMeta={};
       for(const hi of hadeeyaItems){
-        ccStockMeta[hi.id]=`${hi.sku?`[${hi.sku}] `:''}${hi.name} (เหลือ ${num(hi.stock_qty)} ${hi.unit||'ชิ้น'})`;
+        const minTag=Number(hi.min_donation_satang||0)>0?` · ขั้นต่ำ ${money(hi.min_donation_satang)}`:'';
+        ccStockMeta[hi.id]=`${hi.sku?`[${hi.sku}] `:''}${hi.name} (เหลือ ${num(hi.stock_qty)} ${hi.unit||'ชิ้น'}${minTag})`;
         state.options.hadeeya=state.options.hadeeya||{};
         state.options.hadeeya[hi.id]=hi.name;
+        state.optionItems.hadeeya=state.optionItems.hadeeya||{};
+        state.optionItems.hadeeya[hi.id]={...(state.optionItems.hadeeya[hi.id]||{}),...hi};
       }
-      wireMultiHadeeyaWidgets(formEl,{customLabels:ccStockMeta});
+      wireMultiHadeeyaWidgets(formEl,{
+        customLabels:ccStockMeta,
+        campaignId:donation?.campaign_id||'',
+        campaignHadeeyaIds:Array.isArray(ctx.campaign_hadeeya_ids)?ctx.campaign_hadeeya_ids:null,
+        getDonationSatang:()=>Number(donation?.amount_satang||0)
+      });
       const autoSummaryEl=$('#cc-auto-summary',formEl);
       const cbDrawer=$('#cc-callback-drawer');
       const cbDateEl=$('#cc-callback-date');
@@ -2575,6 +2627,8 @@
         const btnEl=$('#camp-had-save');btnEl.disabled=true;
         try{
           const res=await api('campaign-hadeeya',{},'POST',{campaign_id:campaignId,hadeeya_ids:Array.from(selectedSet)});
+          state.campaignHadeeyaCache=state.campaignHadeeyaCache||{};
+          state.campaignHadeeyaCache[String(campaignId)]=Array.from(selectedSet).map(String);
           closeModal();
           toast(`บันทึกฮาดียะห์ที่ผูกไว้ ${num(res.linked_hadeeya_count)} รายการเรียบร้อย`);
           render();
@@ -3397,16 +3451,87 @@
           syncAll();
         }));
 
+        let warnBox=widget.querySelector('.mh-min-warn');
+        if(!warnBox){
+          warnBox=document.createElement('div');
+          warnBox.className='mh-min-warn hidden';
+          listBox.insertAdjacentElement('afterend',warnBox);
+        }
+        const donSat=typeof opts.getDonationSatang==='function'?Number(opts.getDonationSatang()||0):0;
+        const underItems=donSat>0?cleaned.filter(it=>{
+          const minSat=Number(state.optionItems?.hadeeya?.[it.hadeeya_id]?.min_donation_satang||0);
+          return minSat>0 && donSat<minSat;
+        }):[];
+        if(underItems.length){
+          const desc=underItems.map(it=>{
+            const nm=state.options.hadeeya?.[it.hadeeya_id]||it.hadeeya_id;
+            const minSat=Number(state.optionItems?.hadeeya?.[it.hadeeya_id]?.min_donation_satang||0);
+            return `<strong>${esc(nm)}</strong> (เกณฑ์ขั้นต่ำ ${money(minSat)})`;
+          }).join(', ');
+          warnBox.innerHTML=`ℹ️ <strong>หมายเหตุ:</strong> ยอดบริจาค ${money(donSat)} ต่ำกว่าเกณฑ์ขั้นต่ำของ ${desc} — <em>สามารถเลือกมอบให้ได้ตามดุลยพินิจ (ระบบไม่ล็อก)</em>`;
+          warnBox.classList.remove('hidden');
+        } else {
+          warnBox.classList.add('hidden');
+          warnBox.innerHTML='';
+        }
+
         if(typeof opts.onChange==='function')opts.onChange(cleaned);
       };
 
       resultsBox?.addEventListener('mousedown',e=>e.preventDefault());
       let timer;
+      let showAllOverride=false;
+      let lastCampaignId='';
       const openDropdown=async(kw='')=>{
         try{
           await optionNames('hadeeya').catch(()=>({}));
+          const cid=typeof opts.getCampaignId==='function'
+            ?String(opts.getCampaignId()||'').trim()
+            :String(opts.campaignId||'').trim();
+          if(cid!==lastCampaignId){
+            showAllOverride=false;
+            lastCampaignId=cid;
+          }
           const q=kw.trim().toLowerCase();
           let all=Object.entries(state.options.hadeeya||{});
+          let headerHtml='';
+          let emptyText='ไม่พบรายการฮาดียะห์ที่ตรงกัน';
+
+          if(cid && !showAllOverride){
+            let linkedIds=null;
+            if(Array.isArray(opts.campaignHadeeyaIds) && cid===String(opts.campaignId||'').trim()){
+              linkedIds=opts.campaignHadeeyaIds.map(String);
+            } else {
+              linkedIds=await fetchCampaignHadeeyaIds(cid).catch(()=>[]);
+            }
+            const linkedSet=new Set((linkedIds||[]).map(String));
+            const campEntries=all.filter(([hid])=>linkedSet.has(String(hid)));
+            if(campEntries.length===0){
+              resultsBox.innerHTML=`<div class="relation-empty mh-camp-empty">
+                <div>โครงการนี้ยังไม่ได้ผูกฮาดียะห์</div>
+                <button type="button" class="btn small mh-show-all-btn">แสดงทั้งหมด</button>
+              </div>`;
+              resultsBox.classList.remove('hidden');
+              resultsBox.querySelector('.mh-show-all-btn')?.addEventListener('click',e=>{
+                e.preventDefault();e.stopPropagation();
+                showAllOverride=true;
+                openDropdown(searchInput.value);
+              });
+              return;
+            }
+            all=campEntries;
+            headerHtml=`<div class="mh-filter-bar">
+              <span>เฉพาะฮาดียะห์ในโครงการนี้ (${num(campEntries.length)} รายการ)</span>
+              <button type="button" class="mh-toggle-all-link" data-mh-show-all="1">แสดงทั้งหมด</button>
+            </div>`;
+            emptyText='ไม่พบฮาดียะห์ที่ตรงกันในโครงการนี้';
+          } else if(cid && showAllOverride){
+            headerHtml=`<div class="mh-filter-bar is-all">
+              <span>กำลังแสดงฮาดียะห์ทั้งหมด</span>
+              <button type="button" class="mh-toggle-all-link" data-mh-show-all="0">กลับไปเฉพาะโครงการนี้</button>
+            </div>`;
+          }
+
           if(q){
             all=all.filter(([hid,nm])=>{
               const label=(customLabels[hid]||nm||'').toLowerCase();
@@ -3415,15 +3540,22 @@
           }
           const slice=all.slice(0,80);
           const pickedMap=new Map(items.map(x=>[x.hadeeya_id,x.qty]));
-          resultsBox.innerHTML=slice.length?slice.map(([hid,nm])=>{
+          resultsBox.innerHTML=headerHtml+(slice.length?slice.map(([hid,nm])=>{
             const curQ=pickedMap.get(hid)||0;
             const disp=customLabels[hid]||nm;
+            const minSat=Number(state.optionItems?.hadeeya?.[hid]?.min_donation_satang||0);
+            const minHint=(!customLabels[hid] && minSat>0)?`<small class="mh-min-tag">ขั้นต่ำ ${money(minSat)}</small>`:'';
             return `<button type="button" class="relation-option" data-mh-pick="${esc(hid)}" data-mh-name="${esc(nm)}">
-              <span class="relation-opt-main"><strong>${esc(disp)}</strong>${curQ>0?`<small class="relation-opt-phone">✓ เลือกไว้แล้ว ${num(curQ)} ชิ้น (คลิกเพื่อบวกเพิ่ม +1)</small>`:''}</span>
+              <span class="relation-opt-main"><strong>${esc(disp)}</strong>${minHint}${curQ>0?`<small class="relation-opt-phone">✓ เลือกไว้แล้ว ${num(curQ)} ชิ้น (คลิกเพื่อบวกเพิ่ม +1)</small>`:''}</span>
               <small class="relation-opt-id">＋ เพิ่ม</small>
             </button>`;
-          }).join(''):'<div class="relation-empty">ไม่พบรายการฮาดียะห์ที่ตรงกัน</div>';
+          }).join(''):`<div class="relation-empty">${emptyText}</div>`);
           resultsBox.classList.remove('hidden');
+          resultsBox.querySelector('[data-mh-show-all]')?.addEventListener('click',e=>{
+            e.preventDefault();e.stopPropagation();
+            showAllOverride=e.currentTarget.dataset.mhShowAll==='1';
+            openDropdown(searchInput.value);
+          });
           resultsBox.querySelectorAll('[data-mh-pick]').forEach(btn=>btn.addEventListener('click',()=>{
             const hid=btn.dataset.mhPick;
             const nm=btn.dataset.mhName;
@@ -3469,36 +3601,83 @@
       });
     });
 
-    form.querySelectorAll('.relation-search').forEach(input=>{
+    form.querySelectorAll('.relation-search[data-rel]').forEach(input=>{
+      if(!input.dataset.rel || !input.dataset.target)return;
       let t;const target=$('#'+input.dataset.target,form);
+      if(!target)return;
       const picker=input.parentElement;
       const results=picker.querySelector('.relation-results');
       const clearBtn=picker.querySelector('.relation-clear');
       const syncClear=()=>clearBtn?.classList.toggle('hidden',!target.value && !input.value);
       clearBtn?.addEventListener('click',e=>{
         e.preventDefault();e.stopPropagation();
-        target.value='';input.value='';syncClear();input.focus();
+        target.value='';
+        if(input.dataset.rel==='donations')delete target.dataset.campaignId;
+        input.value='';syncClear();input.focus();
       });
       results.addEventListener('mousedown',e=>e.preventDefault());
+      let showAllHadeeya=false;
+      let lastHadeeyaCampId='';
       const loadOptions=async(q)=>{
         try{
+          let filterCampId='';
+          if(input.dataset.rel==='hadeeya' && input.dataset.forModule==='shipments'){
+            filterCampId=String(form.querySelector('#f_donation_id')?.dataset.campaignId||'').trim();
+            if(filterCampId!==lastHadeeyaCampId){
+              showAllHadeeya=false;
+              lastHadeeyaCampId=filterCampId;
+            }
+          }
           const r=await api('options',{
             module:input.dataset.rel,
             q,
             for_module:input.dataset.forModule||'',
             current_id:input.dataset.currentId||'',
-            current_donation_id:input.dataset.currentVal||''
+            current_donation_id:input.dataset.currentVal||'',
+            ...(filterCampId?{campaign_id:filterCampId,show_all:showAllHadeeya?'1':'0'}:{})
           });
+          if(filterCampId && r.campaign_filtered && Number(r.linked_count||0)===0){
+            results.innerHTML=`<div class="relation-empty mh-camp-empty">
+              <div>โครงการนี้ยังไม่ได้ผูกฮาดียะห์</div>
+              <button type="button" class="btn small mh-show-all-btn">แสดงทั้งหมด</button>
+            </div>`;
+            results.classList.remove('hidden');
+            results.querySelector('.mh-show-all-btn')?.addEventListener('click',e=>{
+              e.preventDefault();e.stopPropagation();
+              showAllHadeeya=true;
+              loadOptions(input.value.trim());
+            });
+            return;
+          }
+          let filterHeaderHtml='';
+          if(filterCampId && r.campaign_filtered){
+            filterHeaderHtml=`<div class="mh-filter-bar">
+              <span>เฉพาะฮาดียะห์ในโครงการนี้ (${num(r.linked_count||0)} รายการ)</span>
+              <button type="button" class="mh-toggle-all-link" data-rel-show-all="1">แสดงทั้งหมด</button>
+            </div>`;
+          } else if(filterCampId && showAllHadeeya){
+            filterHeaderHtml=`<div class="mh-filter-bar is-all">
+              <span>กำลังแสดงฮาดียะห์ทั้งหมด</span>
+              <button type="button" class="mh-toggle-all-link" data-rel-show-all="0">กลับไปเฉพาะโครงการนี้</button>
+            </div>`;
+          }
           const isContacts=(input.dataset.rel==='contacts');
           let createBtnHtml='';
           if(isContacts && roleAllows('contacts',true)){
             createBtnHtml=`<div class="relation-inline-create-wrap"><button type="button" class="btn small primary relation-inline-create-btn">＋ สร้างผู้บริจาคใหม่ทันที${q?` "${esc(q)}"`:''}</button></div>`;
           }
-          results.innerHTML=(r.items.length?r.items.map(o=>`<button type="button" class="relation-option" data-id="${esc(o.id)}" data-name="${esc(o.name)}" data-phone="${esc(o.phone||'')}" data-hadeeya="${esc(o.hadeeya_id||'')}" data-hqty="${esc(o.hadeeya_qty||1)}" data-shipnote="${esc(o.shipping_note||'')}">
+          const emptyMsg=(filterCampId && r.campaign_filtered)?'ไม่พบฮาดียะห์ที่ตรงกันในโครงการนี้':'ไม่พบข้อมูลที่ตรงกัน';
+          results.innerHTML=filterHeaderHtml+(r.items.length?r.items.map(o=>`<button type="button" class="relation-option" data-id="${esc(o.id)}" data-name="${esc(o.name)}" data-phone="${esc(o.phone||'')}" data-campaign="${esc(o.campaign_id||'')}" data-hadeeya="${esc(o.hadeeya_id||'')}" data-hqty="${esc(o.hadeeya_qty||1)}" data-shipnote="${esc(o.shipping_note||'')}">
             <span class="relation-opt-main"><strong>${esc(o.name)}</strong>${o.phone?`<small class="relation-opt-phone">📞 ${esc(o.phone)}</small>`:''}</span>
             <small class="relation-opt-id">${esc(o.id.slice(0,11))}</small>
-          </button>`).join(''):'<div class="relation-empty">ไม่พบข้อมูลที่ตรงกัน</div>')+createBtnHtml;
+          </button>`).join(''):`<div class="relation-empty">${emptyMsg}</div>`)+createBtnHtml;
           results.classList.remove('hidden');
+
+          results.querySelector('[data-rel-show-all]')?.addEventListener('click',e=>{
+            e.preventDefault();e.stopPropagation();
+            showAllHadeeya=e.currentTarget.dataset.relShowAll==='1';
+            loadOptions(input.value.trim());
+          });
 
           results.querySelector('.relation-inline-create-btn')?.addEventListener('click',e=>{
             e.preventDefault();e.stopPropagation();
@@ -3509,6 +3688,7 @@
           results.querySelectorAll('[data-id]').forEach(btn=>btn.addEventListener('click',async()=>{
             target.value=btn.dataset.id;input.value=btn.dataset.phone?`${btn.dataset.name} (${btn.dataset.phone})`:btn.dataset.name;results.classList.add('hidden');syncClear();
             if(input.dataset.rel==='donations'){
+              target.dataset.campaignId=btn.dataset.campaign||'';
               if(btn.dataset.shipnote){
                 const noteEl=$('#f_note',form);
                 if(noteEl && !noteEl.value.trim()){
@@ -3619,12 +3799,123 @@
         if(module==='announcements')record.status??='published';
       }
       const fields=await Promise.all(Object.entries(schema.fields).map(([k,v])=>fieldHTML(k,v,record[k]??'',!!id,module,id||'',record)));
-      const shipmentStockNote=module==='shipments'?`<div class="secondary-note" style="margin-top:16px"><strong>📦 ระบบอัตโนมัติสำหรับการจัดส่ง:</strong> เลือกฮาดียะห์แล้วระบบจะเลือกล็อตสต็อกที่มีของ (FIFO) ให้อัตโนมัติ · เลือกรายการบริจาคแล้วดึงที่อยู่ผู้รับให้อัตโนมัติ · พิมพ์เลขพัสดุแล้วปรับสถานะเป็น <em>จัดส่งแล้ว</em> พร้อมลงวันที่ส่งให้อัตโนมัติ</div>`:'';
-      modal((id?'แก้ไข':'เพิ่ม')+' '+schema.label,`<form id="record-form"><div class="form-grid">${fields.join('')}</div>${shipmentStockNote}<div class="form-actions">${id&&canDeleteModule(module)?`<button type="button" class="btn danger" id="delete-record">ลบข้อมูล</button>`:''}<button type="button" class="btn" id="cancel-modal">ยกเลิก</button><button type="submit" class="btn primary">บันทึกข้อมูล</button></div></form>`);
+      let hadeeyaExtraHtml='';
+      let initLinkedCamps=[];
+      let campEntriesForHad=[];
+      let modalBodyHtml='';
+      if(module==='hadeeya'){
+        await optionNames('campaigns').catch(()=>({}));
+        campEntriesForHad=Object.entries(state.options.campaigns||{});
+        initLinkedCamps=Array.isArray(record.linked_campaign_ids)?record.linked_campaign_ids.map(String):[];
+        const minBaht=Number(record.min_donation_satang||0)>0?(Number(record.min_donation_satang)/100).toFixed(2).replace(/\.00$/,''):'';
+        const initStockBlock=!id?`<div class="had-extra-card compact">
+          <div class="had-extra-head">
+            <strong>📦 สต็อกเริ่มต้น</strong>
+            <span class="opt-tag">ไม่บังคับ · สร้างล็อตให้อัตโนมัติ</span>
+          </div>
+          <div class="had-row-2">
+            <label class="form-field">
+              <span class="field-title">จำนวนรับเข้า (ชิ้น)</span>
+              <input type="number" name="initial_stock_qty" min="0" step="1" placeholder="เช่น 100">
+            </label>
+            <label class="form-field">
+              <span class="field-title">ตำแหน่งจัดเก็บ</span>
+              <input type="text" name="initial_stock_location" placeholder="เช่น ชั้นวาง A2, คลังหลัก">
+            </label>
+          </div>
+        </div>`:`<div class="secondary-note" style="margin-top:8px;padding:8px 12px;font-size:12px">📦 คงเหลือปัจจุบัน: <strong>${num(record.stock_total||0)} ${esc(record.unit||'ชิ้น')}</strong> · เติมหรือปรับยอดได้ที่ปุ่ม <strong>"＋ สต็อก"</strong> ในตาราง</div>`;
+        modalBodyHtml=`<form id="record-form" class="had-form-compact">
+          <div class="had-row-name">
+            <label class="form-field">
+              <span class="field-title">ชื่อรายการฮาดียะห์ <span class="req-star">*</span></span>
+              <input id="f_name" name="name" type="text" required value="${esc(record.name||'')}" placeholder="เช่น หนังสืออัลกุรอานแปลไทย">
+            </label>
+            <label class="form-field">
+              <span class="field-title">รหัส SKU <span class="opt-tag">อัตโนมัติ</span></span>
+              <input id="f_sku" name="sku" type="text" value="${esc(record.sku||'')}" placeholder="เว้นว่าง = HDY-...">
+            </label>
+          </div>
+          <div class="had-row-3">
+            <label class="form-field">
+              <span class="field-title">ยอดขั้นต่ำ (บาท) <span class="opt-tag">ไม่ล็อก</span></span>
+              <div class="money-input-wrap"><span class="money-prefix">฿</span><input id="f_min_donation_satang" name="min_donation_satang" type="number" step="0.01" min="0" value="${esc(minBaht)}" placeholder="เช่น 500"></div>
+            </label>
+            <label class="form-field">
+              <span class="field-title">หน่วยนับ</span>
+              <input id="f_unit" name="unit" type="text" value="${esc(record.unit||'ชิ้น')}" placeholder="ชิ้น / เล่ม">
+            </label>
+            <label class="form-field">
+              <span class="field-title">สถานะ</span>
+              <select id="f_active" name="active">
+                <option value="1" ${String(record.active??'1')==='1'?'selected':''}>ใช้งาน</option>
+                <option value="0" ${String(record.active??'1')==='0'?'selected':''}>ปิด</option>
+              </select>
+            </label>
+          </div>
+          ${initStockBlock}
+          <div class="had-extra-card compact">
+            <div class="had-extra-head">
+              <strong>🎯 ผูกกับโครงการ</strong>
+              <span class="pill green" id="had-camp-sel-badge">เลือกแล้ว ${num(initLinkedCamps.length)} โครงการ</span>
+            </div>
+            <input type="search" id="had-camp-search" class="search-input had-camp-search" placeholder="พิมพ์ค้นหาชื่อโครงการ…">
+            <div class="camp-had-list had-camp-grid" id="had-camp-list"></div>
+            <input type="hidden" name="linked_campaign_ids_json" id="had-linked-camps-json" value="${esc(JSON.stringify(initLinkedCamps))}">
+          </div>
+          <label class="form-field" style="margin-top:8px">
+            <span class="field-title">รายละเอียดเพิ่มเติม <span class="opt-tag">ไม่บังคับ</span></span>
+            <textarea id="f_description" name="description" rows="2" placeholder="ระบุขนาด สี รุ่น หรือเงื่อนไขเพิ่มเติม…">${esc(record.description||'')}</textarea>
+          </label>
+          <div class="form-actions">${id&&canDeleteModule(module)?`<button type="button" class="btn danger" id="delete-record">ลบข้อมูล</button>`:''}<button type="button" class="btn" id="cancel-modal">ยกเลิก</button><button type="submit" class="btn primary">บันทึกข้อมูล</button></div>
+        </form>`;
+      } else {
+        const shipmentStockNote=module==='shipments'?`<div class="secondary-note" style="margin-top:16px"><strong>📦 ระบบอัตโนมัติสำหรับการจัดส่ง:</strong> เลือกฮาดียะห์แล้วระบบจะเลือกล็อตสต็อกที่มีของ (FIFO) ให้อัตโนมัติ · เลือกรายการบริจาคแล้วดึงที่อยู่ผู้รับให้อัตโนมัติ · พิมพ์เลขพัสดุแล้วปรับสถานะเป็น <em>จัดส่งแล้ว</em> พร้อมลงวันที่ส่งให้อัตโนมัติ</div>`:'';
+        modalBodyHtml=`<form id="record-form"><div class="form-grid">${fields.join('')}</div>${hadeeyaExtraHtml}${shipmentStockNote}<div class="form-actions">${id&&canDeleteModule(module)?`<button type="button" class="btn danger" id="delete-record">ลบข้อมูล</button>`:''}<button type="button" class="btn" id="cancel-modal">ยกเลิก</button><button type="submit" class="btn primary">บันทึกข้อมูล</button></div></form>`;
+      }
+      modal((id?'แก้ไข':'เพิ่ม')+' '+schema.label,modalBodyHtml,false);
       $('#cancel-modal').onclick=closeModal;
       const formEl=$('#record-form');
+      if(module==='hadeeya'){
+        const selCampSet=new Set(initLinkedCamps);
+        const listEl=$('#had-camp-list',formEl);
+        const badgeEl=$('#had-camp-sel-badge',formEl);
+        const jsonEl=$('#had-linked-camps-json',formEl);
+        const renderCampCheck=(kw='')=>{
+          const q=kw.trim().toLowerCase();
+          const filtered=campEntriesForHad.filter(([,nm])=>!q||String(nm).toLowerCase().includes(q));
+          filtered.sort((a,b)=>(selCampSet.has(b[0])?1:0)-(selCampSet.has(a[0])?1:0));
+          listEl.innerHTML=filtered.length?filtered.slice(0,200).map(([cid,cname])=>`<label class="camp-had-item"><input type="checkbox" value="${esc(cid)}" ${selCampSet.has(cid)?'checked':''}><span>${esc(cname)}</span></label>`).join(''):'<div class="muted" style="padding:10px;text-align:center">ไม่พบโครงการที่ค้นหา</div>';
+          listEl.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>{
+            if(cb.checked)selCampSet.add(cb.value);else selCampSet.delete(cb.value);
+            const arr=Array.from(selCampSet);
+            if(jsonEl)jsonEl.value=JSON.stringify(arr);
+            if(badgeEl)badgeEl.textContent=`เลือกแล้ว ${num(arr.length)} โครงการ`;
+          }));
+        };
+        renderCampCheck();
+        $('#had-camp-search',formEl)?.addEventListener('input',e=>renderCampCheck(e.target.value));
+      }
+      if(module==='shipments' && record.donation_id){
+        await optionNames('donations').catch(()=>({}));
+        const donTarget=formEl.querySelector('#f_donation_id');
+        const donOpt=state.optionItems.donations?.[record.donation_id];
+        if(donTarget && donOpt?.campaign_id)donTarget.dataset.campaignId=String(donOpt.campaign_id);
+      }
       wireRelationSearch(formEl);
-      wireMultiHadeeyaWidgets(formEl);
+      const getDonSatang=module==='donations'?(()=>{
+        const raw=formEl.querySelector('#f_amount_satang')?.value||'';
+        const v=parseFloat(String(raw).replace(/,/g,''));
+        return Number.isFinite(v)&&v>0?Math.round(v*100):0;
+      }):null;
+      wireMultiHadeeyaWidgets(formEl,{
+        getCampaignId:module==='donations'?(()=>formEl.querySelector('#f_campaign_id')?.value||''):null,
+        getDonationSatang:getDonSatang
+      });
+      if(module==='donations'){
+        formEl.querySelector('#f_amount_satang')?.addEventListener('input',()=>{
+          formEl.querySelectorAll('.mh-widget .mh-qty-input').forEach(el=>el.dispatchEvent(new Event('change')));
+        });
+      }
       if(module==='contacts'){
         const addrEl=$('#f_address',formEl);
         const provEl=$('#f_province',formEl);
@@ -3710,6 +4001,11 @@
           if(submitBtn)submitBtn.disabled=true;
           await api(id?'record':'module',id?{module,id}:{module},id?'PUT':'POST',data);
           delete state.options[module];delete state.optionItems[module];
+          if(module==='hadeeya'){
+            state.campaignHadeeyaCache={};
+            delete state.options.stock_lots;delete state.optionItems.stock_lots;
+            delete state.options.campaigns;delete state.optionItems.campaigns;
+          }
           if(module==='shipments'){delete state.options.stock_lots;delete state.optionItems.stock_lots;}
           if(module==='donations'){delete state.options.tasks;delete state.optionItems.tasks;}
           closeModal();toast(module==='donations'&&!id?'บันทึกข้อมูลและส่งต่อ Call Center อัตโนมัติเรียบร้อย':'บันทึกข้อมูลเรียบร้อย');render();
@@ -4557,6 +4853,119 @@
       try{const r=await fetch(url,{method:'POST',headers:{'X-CSRF-Token':csrf()},body:form,credentials:'same-origin'});const data=await r.json();if(!r.ok)throw new Error(data.error||'Upload failed');closeModal();toast('อัปโหลดไฟล์สำเร็จ');render();}
       catch(err){toast(err.message,true);}
     };
+  }
+  async function openQuickHadeeyaStockModal(hadeeyaId){
+    try{
+      const [recRes,lotRes,campOpts]=await Promise.all([
+        api('record',{module:'hadeeya',id:hadeeyaId}),
+        api('options',{module:'stock_lots'}),
+        optionNames('campaigns').catch(()=>({}))
+      ]);
+      const had=recRes.record||{};
+      const myLots=(lotRes.items||[]).filter(l=>String(l.hadeeya_id||'')===String(hadeeyaId));
+      const today=fmtIsoDate(new Date());
+      const campOptionsHtml=Object.entries(campOpts||{}).map(([cid,cname])=>`<option value="${esc(cid)}">${esc(cname)}</option>`).join('');
+      const hasLots=myLots.length>0;
+      const html=`<form id="quick-had-stock-form" class="stack">
+        <div class="imp-watch-banner">
+          <div>
+            <strong>🎁 ${esc(had.name||hadeeyaId)}</strong>
+            <div class="muted">รหัส ${esc(had.sku||'—')} · คงเหลือปัจจุบัน <strong>${num(had.stock_total||0)} ${esc(had.unit||'ชิ้น')}</strong> (${num(myLots.length)} ล็อต)</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="form-field field-full">
+            <span class="field-title">การทำรายการ <span class="req-star">*</span></span>
+            <select name="mode" id="qhs-mode">
+              <option value="receive">📥 รับของเข้าสต็อกเพิ่ม (+)</option>
+              ${hasLots?'<option value="issue">📤 จ่ายออก / เบิกใช้ (-)</option><option value="adjust">⚖️ ปรับยอดคงเหลือใหม่ (=)</option>':''}
+            </select>
+          </label>
+          <label class="form-field field-full" id="qhs-lot-wrap">
+            <span class="field-title">เลือกล็อตสินค้า</span>
+            <select name="lot_id" id="qhs-lot-id">
+              ${myLots.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}
+              <option value="__new__">＋ สร้างล็อตใหม่ (รับของรอบใหม่)</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span class="field-title">จำนวน (${esc(had.unit||'ชิ้น')}) <span class="req-star">*</span></span>
+            <input type="number" name="quantity" required min="0" step="1" value="10" placeholder="ระบุจำนวน">
+          </label>
+          <label class="form-field">
+            <span class="field-title">วันที่ทำรายการ</span>
+            <input type="date" name="move_date" value="${esc(today)}">
+          </label>
+          <label class="form-field">
+            <span class="field-title">โครงการที่เกี่ยวข้อง (ถ้ามี)</span>
+            <select name="campaign_id"><option value="">— ไม่ระบุ —</option>${campOptionsHtml}</select>
+          </label>
+          <label class="form-field ${hasLots?'hidden':''}" id="qhs-loc-wrap">
+            <span class="field-title">ตำแหน่งจัดเก็บในคลัง</span>
+            <input type="text" name="location" placeholder="เช่น ชั้นวาง A2, คลังหลัก">
+          </label>
+          <label class="form-field field-full">
+            <span class="field-title">หมายเหตุ</span>
+            <input type="text" name="reason" placeholder="เช่น รับของเข้าจากโรงพิมพ์ล็อตใหม่ (เว้นว่างได้)">
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="cancel-modal">ยกเลิก</button>
+          <button type="submit" class="btn primary" id="qhs-submit">บันทึกสต็อก</button>
+        </div>
+      </form>`;
+      modal('รับเข้า / ปรับสต็อกฮาดียะห์',html);
+      $('#cancel-modal').onclick=closeModal;
+      const modeEl=$('#qhs-mode');
+      const lotEl=$('#qhs-lot-id');
+      const locWrap=$('#qhs-loc-wrap');
+      const syncLocVis=()=>{
+        const isNew=!lotEl || lotEl.value==='__new__';
+        if(modeEl && modeEl.value!=='receive' && isNew && myLots.length){
+          lotEl.value=myLots[0].id;
+        }
+        locWrap?.classList.toggle('hidden',!(lotEl && lotEl.value==='__new__' && (!modeEl || modeEl.value==='receive')));
+      };
+      modeEl?.addEventListener('change',syncLocVis);
+      lotEl?.addEventListener('change',syncLocVis);
+      syncLocVis();
+
+      $('#quick-had-stock-form').onsubmit=async e=>{
+        e.preventDefault();
+        const subBtn=$('#qhs-submit');if(subBtn)subBtn.disabled=true;
+        try{
+          const fd=formData(e.target);
+          const mode=fd.mode||'receive';
+          const qty=Math.max(0,parseInt(fd.quantity,10)||0);
+          if(mode==='receive' && (!fd.lot_id || fd.lot_id==='__new__')){
+            if(qty<=0)throw new Error('กรุณาระบุจำนวนที่รับเข้ามากกว่า 0');
+            await api('module',{module:'stock_lots'},'POST',{
+              hadeeya_id:hadeeyaId,
+              campaign_id:fd.campaign_id||'',
+              quantity:qty,
+              location:fd.location||'',
+              note:fd.reason||'รับเข้าสต็อกจากหน้าฮาดียะห์'
+            });
+          } else {
+            await api('inventory',{},'POST',{
+              lot_id:fd.lot_id,
+              type:mode,
+              quantity:qty,
+              campaign_id:fd.campaign_id||'',
+              move_date:fd.move_date||today,
+              reason:fd.reason||''
+            });
+          }
+          delete state.options.stock_lots;delete state.optionItems.stock_lots;
+          closeModal();
+          toast('อัปเดตสต็อกเรียบร้อย');
+          render();
+        }catch(err){
+          if(subBtn)subBtn.disabled=false;
+          toast(err.message,true);
+        }
+      };
+    }catch(err){toast(err.message,true);}
   }
   async function openMovement(lotId=''){
     const [r,campOpts]=await Promise.all([

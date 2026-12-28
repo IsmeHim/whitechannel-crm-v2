@@ -73,10 +73,11 @@ final class Schema {
             'hadeeya'=>['label'=>'รายการฮาดียะห์','icon'=>'gift','prefix'=>'had','fields'=>[
                 'name'=>['label'=>'ชื่อรายการฮาดียะห์ (ของที่ระลึก)','type'=>'text','required'=>true,'placeholder'=>'เช่น หนังสืออัลกุรอานแปลไทย, ปฏิทินตั้งโต๊ะ White Channel'],
                 'sku'=>['label'=>'รหัสสินค้า (SKU)','type'=>'text','auto_code'=>true,'placeholder'=>'เว้นว่างเพื่อรันรหัสอัตโนมัติ (เช่น HDY-001) หรือพิมพ์เอง…'],
-                'description'=>['label'=>'รายละเอียดฮาดียะห์','type'=>'textarea','placeholder'=>'ระบุขนาด สี รุ่น หรือเงื่อนไขการมอบให้ผู้บริจาค…'],
+                'min_donation_satang'=>['label'=>'ยอดบริจาคขั้นต่ำ (บาท)','type'=>'money','placeholder'=>'เช่น 500 (เว้นว่างได้ · ไม่ล็อก)'],
                 'unit'=>['label'=>'หน่วยนับ','type'=>'text','placeholder'=>'เช่น เล่ม, ชิ้น, ชุด, กล่อง'],
                 'active'=>['label'=>'สถานะ','type'=>'select','options'=>['1'=>'ใช้งาน','0'=>'ปิด'],'placeholder'=>'— เลือกสถานะ —'],
-            ],'columns'=>['sku','name','unit','active']],
+                'description'=>['label'=>'รายละเอียดฮาดียะห์','type'=>'textarea','placeholder'=>'ระบุขนาด สี รุ่น หรือเงื่อนไขการมอบให้ผู้บริจาค…'],
+            ],'columns'=>['sku','name','min_donation_satang','stock_total','linked_campaigns','active']],
             'stock_lots'=>['label'=>'ล็อตและคลังสินค้า','icon'=>'boxes','prefix'=>'lot','fields'=>[
                 'hadeeya_id'=>['label'=>'รายการฮาดียะห์','type'=>'relation','module'=>'hadeeya','required'=>true,'placeholder'=>'คลิกเพื่อเลือก หรือพิมพ์ชื่อ/รหัส SKU ฮาดียะห์…'],
                 'campaign_id'=>['label'=>'โครงการ / แคมเปญที่ผูก','type'=>'relation','module'=>'campaigns','placeholder'=>'คลิกเพื่อเลือกโครงการที่ผูกกับล็อตนี้ (เว้นว่างได้)…'],
@@ -398,7 +399,7 @@ final class Schema {
         ];
         return $map[$p]??'unknown';
     }
-    private static function nextCode(Store $store,string $collection,string $field,string $prefix): string {
+    public static function nextCode(Store $store,string $collection,string $field,string $prefix): string {
         $existing=[];
         foreach($store->summaries($collection) as $item){
             $val=strtoupper(trim((string)($item[$field]??'')));

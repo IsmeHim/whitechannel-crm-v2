@@ -82,6 +82,20 @@ final class Api {
                         $optLimit=in_array($module,['hadeeya','stock_lots','campaigns','categories','receivers','delivery_companies'],true)?5000:300;
                         $r=$this->store->listing($module,(string)($_GET['q']??''),[],1,$optLimit);
                     }
+                    $campaignFiltered=false;
+                    $campaignLinkedCount=null;
+                    if($module==='hadeeya'){
+                        $optCampId=trim((string)($_GET['campaign_id']??''));
+                        $showAll=trim((string)($_GET['show_all']??''))==='1';
+                        if($optCampId!=='' && !$showAll){
+                            $linkedIds=$this->linkedHadeeyaIdsForCampaign($optCampId);
+                            $linkedSet=array_flip($linkedIds);
+                            $r['items']=array_values(array_filter($r['items'],fn($h)=>isset($linkedSet[(string)($h['id']??'')])));
+                            $r['total']=count($r['items']);
+                            $campaignFiltered=true;
+                            $campaignLinkedCount=count($linkedIds);
+                        }
+                    }
                     $hadeeyaNames=[];
                     if($module==='stock_lots'||$module==='donations'){
                         foreach($this->store->summaries('hadeeya') as $h)$hadeeyaNames[$h['id']]=$h['name']??$h['id'];
@@ -127,6 +141,7 @@ final class Api {
                                 'id'=>$x['id'],
                                 'name'=>"{$lead} (฿{$amt}){$hTag}",
                                 'contact_id'=>$x['contact_id']??'',
+                                'campaign_id'=>$x['campaign_id']??'',
                                 'hadeeya_id'=>$hId,
                                 'hadeeya_qty'=>$hQty,
                                 'hadeeya_items'=>$hItems,
@@ -143,12 +158,26 @@ final class Api {
                                 'province'=>$x['province']??'',
                             ];
                         }
+                        if($module==='hadeeya'){
+                            return [
+                                'id'=>$x['id'],
+                                'name'=>$x['name']??$x['id'],
+                                'sku'=>$x['sku']??'',
+                                'unit'=>$x['unit']??'ชิ้น',
+                                'min_donation_satang'=>(int)($x['min_donation_satang']??0),
+                            ];
+                        }
                         if($module==='delivery_companies'){
                             return ['id'=>$x['id'],'name'=>$x['name']??$x['id'],'tracking_url'=>$x['tracking_url']??''];
                         }
                         return ['id'=>$x['id'],'name'=>$x['name']??$x['title']??$x['lot_code']??$x['barcode']??$x['tracking_no']??$x['id']];
                     },$r['items']);
-                    crm_json(['items'=>$items,'total'=>$r['total']]);
+                    $optRes=['items'=>$items,'total'=>$r['total']];
+                    if($campaignFiltered){
+                        $optRes['campaign_filtered']=true;
+                        $optRes['linked_count']=$campaignLinkedCount;
+                    }
+                    crm_json($optRes);
                 case 'contact-profile':
                     $this->contactProfile();break;
                 case 'phone-lookup':
@@ -233,6 +262,38 @@ final class Api {
                 }
                 unset($camRow);
             }
+            if($module==='hadeeya' && !empty($r['items'])){
+                $stockByHad=[];
+                $primaryLotByHad=[];
+                foreach($this->store->summaries('stock_lots') as $lot){
+                    $hid=(string)($lot['hadeeya_id']??'');
+                    if($hid==='')continue;
+                    $qty=(int)($lot['quantity']??0);
+                    $stockByHad[$hid]=($stockByHad[$hid]??0)+max(0,$qty);
+                    if(!isset($primaryLotByHad[$hid]) || $qty>0){
+                        if(!isset($primaryLotByHad[$hid]))$primaryLotByHad[$hid]=(string)$lot['id'];
+                    }
+                }
+                $campsByHad=[];
+                foreach($this->store->summaries('campaigns') as $camSum){
+                    $cid=(string)($camSum['id']??'');
+                    if($cid==='')continue;
+                    $cName=(string)($camSum['name']??$cid);
+                    $lids=$this->linkedHadeeyaIdsForCampaign($cid);
+                    foreach($lids as $lhid){
+                        $campsByHad[$lhid][]=[ 'id'=>$cid, 'name'=>$cName ];
+                    }
+                }
+                foreach($r['items'] as &$hRow){
+                    $hid=(string)($hRow['id']??'');
+                    $hRow['stock_total']=(int)($stockByHad[$hid]??0);
+                    $hRow['primary_lot_id']=$primaryLotByHad[$hid]??'';
+                    $cList=$campsByHad[$hid]??[];
+                    $hRow['linked_campaigns']=$cList;
+                    $hRow['linked_campaign_ids']=array_values(array_column($cList,'id'));
+                }
+                unset($hRow);
+            }
             if(in_array($module,['donations','feedback'],true) && !empty($r['items'])){
                 $cIds=array_values(array_filter(array_column($r['items'],'contact_id')));
                 $cMap=$this->store->summariesByIds('contacts',$cIds);
@@ -249,7 +310,8 @@ final class Api {
         }
         if($method!=='POST')crm_json(['error'=>'Method not allowed'],405);
         if(!empty($schema['readonly']))crm_json(['error'=>'Read only'],403);
-        $data=Schema::data($module,crm_input(),$this->store);
+        $rawBody=crm_input();
+        $data=Schema::data($module,$rawBody,$this->store);
         $id=crm_id($schema['prefix']);$now=crm_now();
         $actorId=$this->auth->current()['id'];
         if($module==='tasks' && empty($data['assigned_to']))$data['assigned_to']=$actorId;
@@ -259,6 +321,55 @@ final class Api {
         }
         $record=['id'=>$id,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,'created_by'=>$actorId]+$data;
         $changes=[];
+        if($module==='hadeeya'){
+            $linkedCampIds=$this->parseIdListInput($rawBody,'linked_campaign_ids','linked_campaign_ids_json');
+            if($linkedCampIds){
+                $this->syncHadeeyaCampaignLinks($id,$linkedCampIds,$now,$changes);
+            }
+            $initStockQty=max(0,(int)($rawBody['initial_stock_qty']??0));
+            $initStockLoc=trim((string)($rawBody['initial_stock_location']??''));
+            if($initStockQty>0){
+                $lotId=crm_id('lot');
+                $lotCode=Schema::nextCode($this->store,'stock_lots','lot_code','LOT-'.gmdate('Ym').'-');
+                $firstCampId=$linkedCampIds[0]??'';
+                $lotRecord=[
+                    'id'=>$lotId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,'created_by'=>$actorId,
+                    'hadeeya_id'=>$id,
+                    'campaign_id'=>$firstCampId,
+                    'lot_code'=>$lotCode,
+                    'quantity'=>$initStockQty,
+                    'received_total'=>$initStockQty,
+                    'used_total'=>0,
+                    'location'=>$initStockLoc,
+                    'note'=>'สต็อกเริ่มต้นตอนสร้างรายการฮาดียะห์',
+                ];
+                if($linkedCampIds){
+                    $lotRecord['campaign_ids']=$linkedCampIds;
+                    $lotRecord['linked_campaign_ids']=$linkedCampIds;
+                    if($firstCampId!=='')$lotRecord['by_campaign']=[$firstCampId=>[0,$initStockQty,0]];
+                }
+                $changes[]=['collection'=>'stock_lots','id'=>$lotId,'record'=>$lotRecord,'summary'=>Schema::summary('stock_lots',$lotRecord)];
+                $changes[]=$this->auditChange('stock_lots',$lotId,'auto_initial_lot');
+
+                $movId=crm_id('mov');
+                $movement=[
+                    'id'=>$movId,'version'=>1,'created_at'=>$now,'updated_at'=>$now,'deleted_at'=>null,
+                    'lot_display'=>$lotCode,
+                    'lot_id'=>$lotId,
+                    'hadeeya_sku'=>(string)($record['sku']??''),
+                    'hadeeya_id'=>$id,
+                    'hadeeya_name'=>(string)($record['name']??''),
+                    'campaign_id'=>$firstCampId,
+                    'movement'=>'receive',
+                    'move_date'=>substr($now,0,10),
+                    'quantity'=>$initStockQty,'before'=>0,'after'=>$initStockQty,
+                    'reason'=>'รับเข้าสต็อกเริ่มต้น',
+                    'actor'=>$actorId,
+                ];
+                $changes[]=['collection'=>'inventory_moves','id'=>$movId,'record'=>$movement,'summary'=>Schema::summary('inventory_moves',$movement)];
+                $changes[]=$this->auditChange('inventory_moves',$movId,'initial_receive');
+            }
+        }
         if($module==='donations'){
             if(($record['status']??'')==='confirmed' && !empty($record['contact_id'])){
                 $changes=array_merge($changes,$this->syncContactLoyaltyChange((string)$record['contact_id'],$id,(int)$record['amount_satang'],true,$now));
@@ -441,7 +552,17 @@ final class Api {
         $this->auth->require($module,$method==='GET'?'read':($method==='DELETE'?'delete':'write'));
         $current=$this->store->read($module,$id);
         if(!$current||!empty($current['deleted_at']))crm_json(['error'=>'Record not found'],404);
-        if($method==='GET')crm_json(['record'=>$current]);
+        if($method==='GET'){
+            if($module==='hadeeya'){
+                $current['linked_campaign_ids']=$this->linkedCampaignIdsForHadeeya($id);
+                $stTot=0;
+                foreach($this->store->summaries('stock_lots') as $lot){
+                    if((string)($lot['hadeeya_id']??'')===$id)$stTot+=max(0,(int)($lot['quantity']??0));
+                }
+                $current['stock_total']=$stTot;
+            }
+            crm_json(['record'=>$current]);
+        }
         if(!in_array($method,['PUT','DELETE'],true))crm_json(['error'=>'Method not allowed'],405);
         if(!empty($schema['readonly']))crm_json(['error'=>'Read only'],403);
         $body=crm_input();$version=(int)($body['version']??-1);
@@ -463,6 +584,10 @@ final class Api {
         } else {
             $data=Schema::data($module,$body,$this->store,false);
             $record=array_replace($current,$data);
+            if($module==='hadeeya' && (array_key_exists('linked_campaign_ids_json',$body)||array_key_exists('linked_campaign_ids',$body))){
+                $linkedCampIds=$this->parseIdListInput($body,'linked_campaign_ids','linked_campaign_ids_json');
+                $this->syncHadeeyaCampaignLinks($id,$linkedCampIds,$now,$extraChanges);
+            }
             if($module==='donations' && !empty($record['contact_id'])){
                 $extraChanges=array_merge($extraChanges,$this->syncContactLoyaltyChange((string)$record['contact_id'],$id,(int)$record['amount_satang'],true,$now));
             }
@@ -2884,16 +3009,22 @@ final class Api {
                 'name'=>$h['name']??$hid,
                 'sku'=>$h['sku']??'',
                 'unit'=>$h['unit']??'ชิ้น',
+                'min_donation_satang'=>(int)($h['min_donation_satang']??0),
                 'stock_qty'=>(int)($stockByHadeeya[$hid]??0),
             ];
         }
         usort($hadeeyaItems,fn($a,$b)=>(($b['stock_qty']>0)<=>($a['stock_qty']>0)) ?: strcmp((string)$a['name'],(string)$b['name']));
+
+        $campHadeeyaIds=($donation && !empty($donation['campaign_id']))
+            ?$this->linkedHadeeyaIdsForCampaign((string)$donation['campaign_id'])
+            :[];
 
         crm_json([
             'task'=>$task,
             'contact'=>$contact,
             'donation'=>$donation,
             'campaign_name'=>$donation?($campaigns[$donation['campaign_id']??'']??''):'',
+            'campaign_hadeeya_ids'=>$campHadeeyaIds,
             'contact_donations'=>$contactDonations,
             'existing_shipment'=>$existingShipment,
             'hadeeya_items'=>$hadeeyaItems,
@@ -3608,13 +3739,78 @@ final class Api {
             ],
         ];
     }
+    private function parseIdListInput(array $body,string $arrKey,string $jsonKey): array {
+        $raw=[];
+        if(isset($body[$arrKey]) && is_array($body[$arrKey])){
+            $raw=$body[$arrKey];
+        } elseif(isset($body[$jsonKey]) && is_string($body[$jsonKey]) && trim($body[$jsonKey])!==''){
+            $dec=json_decode($body[$jsonKey],true);
+            if(is_array($dec))$raw=$dec;
+        }
+        return array_values(array_unique(array_filter(array_map('strval',$raw),fn($x)=>trim($x)!=='')));
+    }
+    private function linkedCampaignIdsForHadeeya(string $hid): array {
+        $hid=trim($hid);
+        if($hid==='')return [];
+        $out=[];
+        foreach($this->store->summaries('campaigns') as $camSum){
+            $cid=(string)($camSum['id']??'');
+            if($cid==='')continue;
+            if(in_array($hid,$this->linkedHadeeyaIdsForCampaign($cid),true))$out[]=$cid;
+        }
+        return $out;
+    }
+    private function syncHadeeyaCampaignLinks(string $hid,array $targetCampaignIds,string $now,array &$changes): void {
+        $targetSet=array_flip($targetCampaignIds);
+        foreach($this->store->summaries('campaigns') as $camSum){
+            $cid=(string)($camSum['id']??'');
+            if($cid==='')continue;
+            $curLinked=$this->linkedHadeeyaIdsForCampaign($cid);
+            $hasNow=in_array($hid,$curLinked,true);
+            $wantNow=isset($targetSet[$cid]);
+            if($hasNow===$wantNow)continue;
+            $cam=$this->store->read('campaigns',$cid);
+            if(!$cam||!empty($cam['deleted_at']))continue;
+            $next=$curLinked;
+            if($wantNow)$next[]=$hid;
+            else $next=array_values(array_filter($next,fn($x)=>$x!==$hid));
+            $next=array_values(array_unique($next));
+            $prevVer=(int)$cam['version'];
+            $cam['linked_hadeeya_ids']=$next;
+            $cam['linked_hadeeya_count']=count($next);
+            $cam['updated_at']=$now;
+            $cam['version']=$prevVer+1;
+            $changes[]=['collection'=>'campaigns','id'=>$cid,'record'=>$cam,'summary'=>Schema::summary('campaigns',$cam),'expected_version'=>$prevVer];
+            $changes[]=$this->auditChange('campaigns',$cid,'sync_hadeeya_'.$hid);
+        }
+    }
+    private function linkedHadeeyaIdsForCampaign(string $cid): array {
+        $cid=trim($cid);
+        if($cid==='')return [];
+        $cam=$this->store->read('campaigns',$cid);
+        if(!$cam||!empty($cam['deleted_at']))return [];
+        if(isset($cam['linked_hadeeya_ids'])&&is_array($cam['linked_hadeeya_ids'])){
+            return array_values(array_unique(array_filter(array_map('strval',$cam['linked_hadeeya_ids']),fn($x)=>$x!=='')));
+        }
+        $found=[];
+        foreach($this->store->summaries('stock_lots') as $lot){
+            $hid=(string)($lot['hadeeya_id']??'');
+            if($hid==='')continue;
+            $lCamps=isset($lot['linked_campaign_ids'])&&is_array($lot['linked_campaign_ids'])?$lot['linked_campaign_ids']:[];
+            if(!empty($lot['campaign_id'])&&!in_array($lot['campaign_id'],$lCamps,true))$lCamps[]=(string)$lot['campaign_id'];
+            if(in_array($cid,$lCamps,true))$found[$hid]=true;
+        }
+        return array_keys($found);
+    }
     private function campaignHadeeya(string $method): never {
         if($method==='GET'){
-            $this->auth->require('campaigns','read');
+            if(!$this->auth->can('campaigns')&&!$this->auth->can('donations')&&!$this->auth->can('tasks')&&!$this->auth->can('shipments')&&!$this->auth->can('stock_lots')&&!$this->auth->can('inventory_moves')){
+                crm_json(['error'=>'Permission denied'],403);
+            }
             $cid=trim((string)($_GET['campaign_id']??''));
             $cam=$cid!==''?$this->store->read('campaigns',$cid):null;
             if(!$cam||!empty($cam['deleted_at']))crm_json(['error'=>'ไม่พบโครงการ'],404);
-            $ids=isset($cam['linked_hadeeya_ids'])&&is_array($cam['linked_hadeeya_ids'])?array_values($cam['linked_hadeeya_ids']):[];
+            $ids=$this->linkedHadeeyaIdsForCampaign($cid);
             crm_json(['ok'=>true,'campaign_id'=>$cid,'campaign_name'=>$cam['name']??'','linked_hadeeya_ids'=>$ids]);
         }
         if($method!=='POST')crm_json(['error'=>'Method not allowed'],405);
