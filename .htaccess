@@ -1,1 +1,24 @@
-Require all denied
+Require all granted
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Block direct web access to internal application directories and dotfiles
+  RewriteRule ^(app|config|storage|scripts|production_data|tests|docs|\.git)(/|$) - [F,L,NC]
+  RewriteRule (^|/)\.(?!well-known) - [F,L]
+
+  # Front controller fallback
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+<FilesMatch "(^\.|composer\.(json|lock)|package(-lock)?\.json|\.(sqlite|sqlite3|db|seed|log|bak|sql|md|env))$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>

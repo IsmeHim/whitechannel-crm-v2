@@ -18,4 +18,4 @@ $id=crm_id('usr');$now=crm_now();$user=['id'=>$id,'username'=>$username,'name'=>
 $store->transact([['collection'=>'users','id'=>$id,'record'=>$user,'summary'=>Auth::userSummary($user)]]);
 $config='<?php return '.var_export(['installed_at'=>$now,'storage_path'=>'storage'],true).';';
 $file=fopen(ROOT.'/config/installed.php','x');if(!$file){fwrite(STDERR,"Cannot create config/installed.php\n");exit(1);}fwrite($file,$config);fclose($file);@chmod(ROOT.'/config/installed.php',0600);
-echo "\nInstalled! Set Web Root to: ".ROOT."/public\n";
+echo "\nInstalled! Set Web Root to: ".ROOT."\n";
