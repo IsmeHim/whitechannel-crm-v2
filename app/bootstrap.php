@@ -27,10 +27,10 @@ if ($curMem !== '-1' && preg_match('/^(\d+)\s*([KMG]?)/i', $curMem, $mm)) {
     }
 }
 
-// Enforce PHP 8.4+ and mandatory extensions
-if (PHP_VERSION_ID < 80400) {
+// Enforce PHP 8.2 - 8.5+ and mandatory extensions
+if (PHP_VERSION_ID < 80200) {
     http_response_code(500);
-    exit('PHP 8.4 or newer is required.');
+    exit('PHP 8.2 or newer is required (supported: PHP 8.2 - 8.5).');
 }
 
 foreach (['json', 'openssl', 'fileinfo', 'pdo_sqlite'] as $ext) {

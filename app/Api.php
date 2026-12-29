@@ -1721,7 +1721,7 @@ final class Api {
             return preg_match('/^[\s]*[=+@\-]/u',$s)?"'".$s:$s;
         };
         if($type==='receivers'){
-            fputcsv($out,['อันดับ','ผู้รับแจ้งยอด / ช่องทาง','ประเภทช่องทาง','ยอดบริจาคยืนยัน (บาท)','จำนวนรายการ (บิล)','จำนวนผู้บริจาค (คน)','เฉลี่ยต่อรายการ (บาท)','สัดส่วน (%)']);
+            fputcsv($out,['อันดับ','ผู้รับแจ้งยอด / ช่องทาง','ประเภทช่องทาง','ยอดบริจาคยืนยัน (บาท)','จำนวนรายการ (บิล)','จำนวนผู้บริจาค (คน)','เฉลี่ยต่อรายการ (บาท)','สัดส่วน (%)'],',','"','');
             $kindLabels=['callcenter'=>'Call Center','person'=>'บุคคล','other'=>'อื่น ๆ','unassigned'=>'ไม่ระบุ'];
             foreach($stats['by_receiver'] as $idx=>$r){
                 fputcsv($out,[
@@ -1733,10 +1733,10 @@ final class Api {
                     $r['donor_count'],
                     number_format($r['avg_satang']/100,2,'.',''),
                     number_format($r['share_pct'],1,'.',''),
-                ]);
+                ],',','"','');
             }
         } elseif($type==='provinces'){
-            fputcsv($out,['อันดับ','จังหวัด','ภูมิภาค','ยอดบริจาคยืนยัน (บาท)','จำนวนผู้บริจาค (คน)','จำนวนรายการ (บิล)','เฉลี่ยต่อรายการ (บาท)','สัดส่วน (%)']);
+            fputcsv($out,['อันดับ','จังหวัด','ภูมิภาค','ยอดบริจาคยืนยัน (บาท)','จำนวนผู้บริจาค (คน)','จำนวนรายการ (บิล)','เฉลี่ยต่อรายการ (บาท)','สัดส่วน (%)'],',','"','');
             foreach($stats['by_province'] as $idx=>$p){
                 fputcsv($out,[
                     $idx+1,
@@ -1747,10 +1747,10 @@ final class Api {
                     $p['count'],
                     number_format($p['avg_satang']/100,2,'.',''),
                     number_format($p['share_pct'],1,'.',''),
-                ]);
+                ],',','"','');
             }
         } else {
-            fputcsv($out,['อันดับ','ชื่อโครงการ','สถานะ','ยอดระดมทุนยืนยัน (บาท)','เป้าหมายโครงการ (บาท)','ความสำเร็จตามเป้าหมาย (%)','จำนวนรายการ (บิล)','สัดส่วนยอดรวม (%)']);
+            fputcsv($out,['อันดับ','ชื่อโครงการ','สถานะ','ยอดระดมทุนยืนยัน (บาท)','เป้าหมายโครงการ (บาท)','ความสำเร็จตามเป้าหมาย (%)','จำนวนรายการ (บิล)','สัดส่วนยอดรวม (%)'],',','"','');
             $stLabels=['active'=>'ดำเนินการ','closed'=>'ปิดโครงการ','draft'=>'ร่าง'];
             foreach($stats['campaign_details'] as $idx=>$c){
                 fputcsv($out,[
@@ -1762,7 +1762,7 @@ final class Api {
                     $c['goal_pct']!==null?number_format($c['goal_pct'],1,'.',''):'ไม่จำกัดเป้าหมาย',
                     $c['count'],
                     number_format($c['share_pct'],1,'.',''),
-                ]);
+                ],',','"','');
             }
         }
         fclose($out);
@@ -1782,7 +1782,7 @@ final class Api {
         header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="'.$filename.'"');header('Cache-Control: no-store');
         $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");
         $keys=array_merge(['id'],array_keys($schema['fields']),['created_at','updated_at','legacy_id']);$keys=array_values(array_unique($keys));
-        fputcsv($out,$keys);
+        fputcsv($out,$keys,',','"','');
         foreach($this->store->summaries($module) as $r){
             if($statusFilter!=='' && (string)($r['status']??'')!==$statusFilter)continue;
             if($campaignFilter!==''){
@@ -1819,7 +1819,7 @@ final class Api {
                 if(preg_match('/^[\s]*[=+@\-]/u',$value))$value="'".$value;
                 $row[]=$value;
             }
-            fputcsv($out,$row);
+            fputcsv($out,$row,',','"','');
         }
         fclose($out);exit;
     }
